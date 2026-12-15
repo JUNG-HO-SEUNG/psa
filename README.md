@@ -14,6 +14,6 @@ Dayton Audio **iMM-6C** USB-C 측정 마이크와 **핑크노이즈**를 이용�
 
 ## GitHub Pages 배포 방법
 
-1. 이 저장소 파일(`index.html`, `manifest.json`, `sw.js`, `icon.svg`, `icon-192.png`, `icon-512.png`)을 GitHub 리포지토리에 푸시합니다.
+1. 이 저장소 파일(`index.html`, `manifest.json`, `sw.js`, `icon-192.png`, `icon-512.png`)을 GitHub 리포지토리에 푸시합니다.
 2. GitHub 리포지토리 **Settings → Pages → Build and deployment**에서 Branch를 `main` / `/ (root)`로 선택 후 저장합니다.
 3. 발급된 `https://<아이디>.github.io/<리포지토리명>/` 주소에 안드로이드 Chrome으로 접속하면 HTTPS 환경에서 iMM-6C 마이크 권한 및 **홈 화면에 추가(PWA 설치)**를 바로 사용할 수 있습니다.

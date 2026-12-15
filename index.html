@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="manifest" href="./manifest.json" />
-<link rel="icon" type="image/svg+xml" href="./icon.svg" />
+<link rel="icon" type="image/png" href="./icon-192.png" />
 <link rel="apple-touch-icon" href="./icon-192.png" />
 <title>AudioStter TA — iMM-6C Pink Noise TA Tool</title>
 <style>
@@ -720,13 +720,24 @@
   const calFileInput = document.getElementById('calFileInput');
   const calStatus = document.getElementById('calStatus');
 
+  let activeTab = 'tab-phase';
+  let rtaLoopRunning = false;
+  function startRTALoop() {
+    if (mode !== 'off' && activeTab === 'tab-phase' && !rtaLoopRunning) {
+      rtaLoopRunning = true;
+      requestAnimationFrame(drawRTA);
+    }
+  }
+
   // Bottom Navigation
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById(btn.dataset.tab).classList.add('active');
+      activeTab = btn.dataset.tab;
+      document.getElementById(activeTab).classList.add('active');
+      if (activeTab === 'tab-phase') startRTALoop();
     });
   });
 
@@ -990,6 +1001,7 @@
     if (simTimer) { clearInterval(simTimer); simTimer = null; }
     simStreamBuf = null;
     mode = 'off';
+    rtaLoopRunning = false;
     trigState = 'idle';
     setLEDs('off');
 
@@ -1036,7 +1048,7 @@
       btnMic.textContent = 'MIC 중지'; btnMic.classList.add('active-live');
       btnArm.disabled = false;
       taLog.textContent = 'iMM-6C 준비 완료. [자동 대기 시작] 후 외부 기기에서 WAV를 재생하세요.';
-      requestAnimationFrame(drawRTA);
+      startRTALoop();
     } catch (err) {
       alert('마이크 권한 오류: ' + err.message);
     }
@@ -1076,12 +1088,21 @@
       processIncomingFrame(frame, simSampleRate);
     }, 42);
 
-    requestAnimationFrame(drawRTA);
+    startRTALoop();
   });
 
   // Virtual External WAV Streamer (Simulates real acoustic arrival + early reflection + noise)
   btnSimPlayWav.addEventListener('click', () => {
     if (mode !== 'sim') return;
+    // Auto-ARM if idle so user can test with a single click
+    if (trigState === 'idle') {
+      trigState = 'armed';
+      startHitCount = 0; endHitCount = 0;
+      setLEDs('armed');
+      taStateTxt.textContent = '자동 ARM · START 톤 대기 중...';
+      btnArm.textContent = '대기 중지';
+      btnArm.classList.replace('btn-primary', 'btn-danger');
+    }
     const sr = simSampleRate;
     const { left, right, totalLen } = buildAutoTriggerChannels(sr);
     const preset = CAR_PRESETS[simCarPreset.value] || CAR_PRESETS.suv;
@@ -1154,15 +1175,17 @@
   }
 
   function applyThirdOctaveSmooth(src, binHz) {
-    const out = new Float32Array(src.length);
+    const len = src.length;
+    const out = new Float32Array(len);
+    const prefix = new Float64Array(len + 1);
+    for (let i = 0; i < len; i++) {
+      prefix[i + 1] = prefix[i] + (Number.isFinite(src[i]) ? src[i] : -100);
+    }
     const factor = Math.pow(2, 1 / 6);
-    for (let i = 1; i < src.length; i++) {
-      const f = i * binHz;
-      const lo = Math.max(1, Math.floor((f / factor) / binHz));
-      const hi = Math.min(src.length - 1, Math.ceil((f * factor) / binHz));
-      let s = 0;
-      for (let k = lo; k <= hi; k++) s += src[k];
-      out[i] = s / (hi - lo + 1);
+    for (let i = 1; i < len; i++) {
+      const lo = Math.max(1, Math.floor(i / factor));
+      const hi = Math.min(len - 1, Math.ceil(i * factor));
+      out[i] = (prefix[hi + 1] - prefix[lo]) / (hi - lo + 1);
     }
     return out;
   }
@@ -1188,7 +1211,10 @@
   });
 
   function drawRTA() {
-    if (mode === 'off') return;
+    if (mode === 'off' || activeTab !== 'tab-phase') {
+      rtaLoopRunning = false;
+      return;
+    }
     const sr = mode === 'live' ? audioCtx.sampleRate : simSampleRate;
     if (mode === 'live') analyser.getFloatFrequencyData(freqData);
     else getSimSpectrum(freqData.length, sr);
@@ -1332,7 +1358,7 @@
     const p = n => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${p(now.getMonth()+1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
     const payload = {
-      app: 'AudioStter TA', version: '1.0.0', savedAt: now.toISOString(),
+      app: 'AudioStter TA', version: '1.0.3', savedAt: now.toISOString(),
       temperatureC: parseFloat(tempInput.value) || 22,
       calibrationFile: calFileName, taResults
     };

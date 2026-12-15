@@ -1,9 +1,8 @@
-const CACHE_NAME = 'audiostter-ta-v1.0.1';
+const CACHE_NAME = 'audiostter-ta-v1.0.3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
   './icon-192.png',
   './icon-512.png'
 ];
