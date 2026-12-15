@@ -1,4 +1,4 @@
-const CACHE_NAME = 'audiostter-ta-v1.0.4';
+const CACHE_NAME = 'audiostter-ta-v1.0.6';
 const ASSETS = [
   './',
   './index.html',
@@ -23,8 +23,18 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-First: online always fetches latest version & updates cache; offline falls back to cache
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

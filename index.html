@@ -36,7 +36,7 @@
   }
   .hud-inner { max-width: 560px; margin: 0 auto; }
   .hud-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .brand { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 15px; letter-spacing: -0.2px; }
+  .brand { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 14px; letter-spacing: -0.2px; flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
   .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
   .brand-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
   .brand-dot.sim { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
@@ -164,6 +164,16 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--muted); font-size: 11px; }
   .badge-ref { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(59,130,246,0.2); color: #93c5fd; margin-left: 4px; }
+  .slot-row { cursor: pointer; transition: background 0.12s; }
+  .slot-row:hover { background: rgba(255,255,255,0.03); }
+  .slot-row.active-slot { background: rgba(59,130,246,0.12); }
+  .slot-row.empty-slot td { color: var(--muted); opacity: 0.65; }
+  .btn-del-slot {
+    border: 1px solid rgba(239,68,68,0.45); background: rgba(239,68,68,0.14); color: #fca5a5;
+    border-radius: 6px; padding: 3px 7px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .btn-del-slot:hover { background: var(--red); color: #fff; border-color: var(--red); }
+  .count-pill { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #1e2636; color: var(--cyan); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 
   /* Bottom 3-Tab Nav */
   .bottom-nav {
@@ -190,8 +200,8 @@
       <div class="brand">
         <span id="brandDot" class="brand-dot"></span>
         <span>AudioStter TA</span>
-        <span id="verBadge" class="ver-badge">v1.0.4</span>
-        <span id="srBadge" style="font-size:10px;color:var(--muted);font-weight:600;">-- Hz</span>
+        <span id="verBadge" class="ver-badge">v1.0.6</span>
+        <span id="srBadge" style="font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;">-- Hz</span>
       </div>
       <div class="hud-actions">
         <button id="btnSim" class="pill-btn">가상마이크</button>
@@ -313,7 +323,7 @@
           </select>
           <button id="btnSimPlayWav" class="btn btn-sm btn-cyan">가상 외부 기기 WAV 재생</button>
         </div>
-        <div class="hint">※ [자동 대기 시작]을 누른 뒤 [가상 외부 기기 WAV 재생]을 누르면 Start/End 톤 감지부터 GCC-PHAT 연산까지 실시간 테스트됩니다.</div>
+        <div class="hint">※ 가상마이크 모드에서는 [자동 대기 시작]만 눌러도 즉시 가상 WAV가 재생되어 자동 측정됩니다.</div>
       </div>
 
       <div id="taLog" class="hint" style="margin-top:8px;">MIC 또는 가상마이크를 먼저 시작하세요.</div>
@@ -326,6 +336,30 @@
         </label>
         <span id="peakOffsetVal" style="font-size:11px;font-weight:700;min-width:56px;text-align:right;font-variant-numeric:tabular-nums;">0.00 ms</span>
       </div>
+    </div>
+
+    <!-- Live Full Measurement Summary Card in Auto TA Tab -->
+    <div class="card">
+      <div class="card-hd">
+        <div class="row">
+          <span>전체 채널 측정값</span>
+          <span id="taCountPill" class="count-pill">0 / 5</span>
+        </div>
+        <button id="btnResetTAQuick" class="btn btn-sm">전체 초기화</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>채널</th>
+            <th>도달(ms)</th>
+            <th>딜레이(ms)</th>
+            <th>거리(cm)</th>
+            <th>삭제</th>
+          </tr>
+        </thead>
+        <tbody id="taLiveTableBody"></tbody>
+      </table>
+      <div class="hint">• 행을 누르면 해당 채널이 선택됩니다. 재측정할 채널은 우측 <b>삭제</b> 버튼으로 슬롯을 비울 수 있습니다.</div>
     </div>
   </section>
 
@@ -348,7 +382,8 @@
             <th>도달(ms)</th>
             <th>딜레이(ms)</th>
             <th>거리(cm)</th>
-            <th>Helix(0.02)</th>
+            <th>Helix</th>
+            <th>삭제</th>
           </tr>
         </thead>
         <tbody id="taTableBody">
@@ -375,7 +410,7 @@
         <span id="calStatus" style="font-size:11px;color:var(--muted);">미적용 (Raw)</span>
       </div>
     </div>
-    <div id="appMeta" class="app-meta">AudioStter TA v1.0.4 · Offline PWA</div>
+    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.0.6 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
   </section>
 </div>
 
@@ -396,11 +431,17 @@
 
 <script>
 (() => {
-  const APP_VERSION = '1.0.4';
-  // Register Service Worker for offline PWA
+  const APP_VERSION = '1.0.6';
+  // Register Service Worker for offline PWA (auto-reload when new version activates)
   if ('serviceWorker' in navigator) {
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!swReloaded) { swReloaded = true; window.location.reload(); }
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
     });
   }
 
@@ -654,7 +695,7 @@
   let startHitCount = 0, endHitCount = 0;
 
   // Virtual WAV Streamer State
-  let simStreamBuf = null, simStreamPos = 0;
+  let simStreamBuf = null, simStreamPos = 0, simContTimer = null;
   let simInvert = false;
 
   // Selected Channel & Results
@@ -712,6 +753,17 @@
   const peakOffsetSlider = document.getElementById('peakOffsetSlider');
   const peakOffsetVal = document.getElementById('peakOffsetVal');
 
+  const CHANNEL_DEFS = [
+    { id: 'FL_H', name: 'FL High', low: 2500, high: 10000 },
+    { id: 'FL_M', name: 'FL Mid',  low: 200,  high: 1500 },
+    { id: 'FR_H', name: 'FR High', low: 2500, high: 10000 },
+    { id: 'FR_M', name: 'FR Mid',  low: 200,  high: 1500 },
+    { id: 'SUB',  name: 'Sub',     low: 40,   high: 120 }
+  ];
+
+  const taLiveTableBody = document.getElementById('taLiveTableBody');
+  const taCountPill = document.getElementById('taCountPill');
+  const btnResetTAQuick = document.getElementById('btnResetTAQuick');
   const taTableBody = document.getElementById('taTableBody');
   const btnSaveJson = document.getElementById('btnSaveJson');
   const btnLoadJson = document.getElementById('btnLoadJson');
@@ -746,28 +798,29 @@
     });
   });
 
+  function selectChannelById(chId) {
+    const def = CHANNEL_DEFS.find(c => c.id === chId);
+    if (!def) return;
+    selectedCh = { ...def };
+    chGrid.querySelectorAll('.ch-chip').forEach(c => {
+      c.classList.toggle('selected', c.dataset.id === chId);
+    });
+    if (taResults[chId]) {
+      const off = taResults[chId].offsetMs || 0;
+      peakOffsetSlider.value = off.toFixed(2);
+      peakOffsetVal.textContent = (off >= 0 ? '+' : '') + off.toFixed(2) + ' ms';
+      peakOffsetSlider.disabled = false;
+    } else {
+      peakOffsetSlider.value = '0';
+      peakOffsetVal.textContent = '0.00 ms';
+      peakOffsetSlider.disabled = true;
+    }
+    renderTATable();
+  }
+
   // Channel Chips (manual selection only)
   chGrid.querySelectorAll('.ch-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      chGrid.querySelectorAll('.ch-chip').forEach(c => c.classList.remove('selected'));
-      chip.classList.add('selected');
-      selectedCh = {
-        id: chip.dataset.id,
-        name: chip.dataset.name,
-        low: parseFloat(chip.dataset.low),
-        high: parseFloat(chip.dataset.high)
-      };
-      if (taResults[selectedCh.id]) {
-        const off = taResults[selectedCh.id].offsetMs || 0;
-        peakOffsetSlider.value = off.toFixed(2);
-        peakOffsetVal.textContent = (off >= 0 ? '+' : '') + off.toFixed(2) + ' ms';
-        peakOffsetSlider.disabled = false;
-      } else {
-        peakOffsetSlider.value = 0;
-        peakOffsetVal.textContent = '0.00 ms';
-        peakOffsetSlider.disabled = true;
-      }
-    });
+    chip.addEventListener('click', () => selectChannelById(chip.dataset.id));
   });
 
   function getSpeedOfSound() { return 331.3 + 0.606 * (parseFloat(tempInput.value) || 22); }
@@ -906,6 +959,12 @@
         trigState = 'armed';
         setLEDs('armed');
         taStateTxt.textContent = '연속 재대기 중 (WAV 재생)';
+        if (mode === 'sim') {
+          if (simContTimer) clearTimeout(simContTimer);
+          simContTimer = setTimeout(() => {
+            if (mode === 'sim' && trigState === 'armed') startVirtualWavPlayback();
+          }, 900);
+        }
       } else {
         btnArm.textContent = '자동 대기 시작';
         btnArm.classList.replace('btn-danger', 'btn-primary');
@@ -1004,6 +1063,7 @@
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     if (audioCtx) { audioCtx.close(); audioCtx = null; }
     if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    if (simContTimer) { clearTimeout(simContTimer); simContTimer = null; }
     simStreamBuf = null;
     mode = 'off';
     rtaLoopRunning = false;
@@ -1074,7 +1134,7 @@
     btnArm.disabled = false;
     simPhaseBox.classList.add('show');
     simTaBox.classList.add('show');
-    taLog.textContent = '가상마이크 활성. [자동 대기 시작] → [가상 외부 기기 WAV 재생]으로 테스트하세요.';
+    taLog.textContent = '가상마이크 활성. [자동 대기 시작]을 누르면 즉시 가상 측정이 실행됩니다.';
 
     // 2048 samples per tick (~42.6ms at 48kHz)
     const frameSize = 2048;
@@ -1097,17 +1157,8 @@
   });
 
   // Virtual External WAV Streamer (Simulates real acoustic arrival + early reflection + noise)
-  btnSimPlayWav.addEventListener('click', () => {
+  function startVirtualWavPlayback() {
     if (mode !== 'sim') return;
-    // Auto-ARM if idle so user can test with a single click
-    if (trigState === 'idle') {
-      trigState = 'armed';
-      startHitCount = 0; endHitCount = 0;
-      setLEDs('armed');
-      taStateTxt.textContent = '자동 ARM · START 톤 대기 중...';
-      btnArm.textContent = '대기 중지';
-      btnArm.classList.replace('btn-primary', 'btn-danger');
-    }
     const sr = simSampleRate;
     const { left, right, totalLen } = buildAutoTriggerChannels(sr);
     const preset = CAR_PRESETS[simCarPreset.value] || CAR_PRESETS.suv;
@@ -1133,20 +1184,40 @@
     simStreamBuf = mixed;
     simStreamPos = 0;
     taLog.textContent = `[가상 재생] ${selectedCh.name} (${chDistCm}cm, 예상 Δt ${relDelayMs >= 0 ? '+' : ''}${relDelayMs.toFixed(2)}ms) 스트리밍 중...`;
+  }
+
+  btnSimPlayWav.addEventListener('click', () => {
+    if (mode !== 'sim') return;
+    if (trigState === 'idle') {
+      trigState = 'armed';
+      startHitCount = 0; endHitCount = 0;
+      setLEDs('armed');
+      taStateTxt.textContent = '자동 ARM · START 톤 대기 중...';
+      btnArm.textContent = '대기 중지';
+      btnArm.classList.replace('btn-primary', 'btn-danger');
+    }
+    startVirtualWavPlayback();
   });
 
-  // Auto-Trigger Arm / Disarm
+  // Auto-Trigger Arm / Disarm (In Virtual Mic mode, immediately runs virtual measurement)
   btnArm.addEventListener('click', () => {
     if (mode === 'off') return;
     if (trigState === 'idle') {
       trigState = 'armed';
       startHitCount = 0; endHitCount = 0;
       setLEDs('armed');
-      taStateTxt.textContent = 'START 톤 대기 중...';
       btnArm.textContent = '대기 중지';
       btnArm.classList.replace('btn-primary', 'btn-danger');
+      if (mode === 'sim') {
+        taStateTxt.textContent = '가상 측정 즉시 실행 중...';
+        startVirtualWavPlayback();
+      } else {
+        taStateTxt.textContent = 'START 톤 대기 중...';
+      }
     } else {
       trigState = 'idle';
+      if (simContTimer) { clearTimeout(simContTimer); simContTimer = null; }
+      simStreamBuf = null;
       setLEDs('off');
       taStateTxt.textContent = '대기 중지됨';
       btnArm.textContent = '자동 대기 시작';
@@ -1294,37 +1365,112 @@
     });
   }
 
-  function renderTATable() {
-    const keys = Object.keys(taResults);
-    if (!keys.length) {
-      taTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">측정된 채널이 없습니다.</td></tr>';
-      return;
+  function deleteSlot(chId) {
+    if (!taResults[chId]) return;
+    const chName = taResults[chId].name || chId;
+    delete taResults[chId];
+    if (lastIR && lastIR.chId === chId) {
+      lastIR = null;
+      irCtx.clearRect(0, 0, irCanvas.width, irCanvas.height);
     }
+    if (selectedCh.id === chId) {
+      peakOffsetSlider.value = '0';
+      peakOffsetVal.textContent = '0.00 ms';
+      peakOffsetSlider.disabled = true;
+    }
+    markDoneChips();
+    renderTATable();
+    taLog.textContent = `${chName} 슬롯이 삭제되었습니다. 재측정할 수 있습니다.`;
+  }
+
+  function renderTATable() {
+    const measuredKeys = CHANNEL_DEFS.map(c => c.id).filter(id => !!taResults[id]);
+    taCountPill.textContent = `${measuredKeys.length} / ${CHANNEL_DEFS.length}`;
+
     let maxMs = -Infinity;
-    keys.forEach(k => {
+    measuredKeys.forEach(k => {
       const eff = taResults[k].baseRelMs + (taResults[k].offsetMs || 0);
       if (eff > maxMs) maxMs = eff;
     });
     const speedCmPerMs = getSpeedOfSound() / 10;
 
-    taTableBody.innerHTML = keys.map(k => {
-      const r = taResults[k];
+    // Render Live Summary Table (Auto TA Tab) — always shows all 5 slots
+    taLiveTableBody.innerHTML = CHANNEL_DEFS.map(def => {
+      const r = taResults[def.id];
+      const isSel = selectedCh.id === def.id;
+      if (!r) {
+        return `
+          <tr class="slot-row empty-slot ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
+            <td>${def.name}</td>
+            <td>--</td>
+            <td>--</td>
+            <td>--</td>
+            <td>--</td>
+          </tr>
+        `;
+      }
+      const eff = r.baseRelMs + (r.offsetMs || 0);
+      const delayMs = maxMs - eff;
+      const cm = delayMs * speedCmPerMs;
+      const isRef = Math.abs(delayMs) < 0.005;
+      return `
+        <tr class="slot-row ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
+          <td>${def.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}</td>
+          <td>${eff >= 0 ? '+' : ''}${eff.toFixed(2)}</td>
+          <td style="font-weight:800;color:var(--green);">${delayMs.toFixed(2)}</td>
+          <td>${cm.toFixed(1)}</td>
+          <td><button class="btn-del-slot" data-del="${def.id}" title="슬롯 삭제">삭제</button></td>
+        </tr>
+      `;
+    }).join('');
+
+    // Render Full DSP Table (DSP / Setup Tab) — always shows all 5 slots + Helix steps + Delete
+    taTableBody.innerHTML = CHANNEL_DEFS.map(def => {
+      const r = taResults[def.id];
+      const isSel = selectedCh.id === def.id;
+      if (!r) {
+        return `
+          <tr class="slot-row empty-slot ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
+            <td>${def.name}</td>
+            <td>--</td>
+            <td>--</td>
+            <td>--</td>
+            <td>--</td>
+            <td>--</td>
+          </tr>
+        `;
+      }
       const eff = r.baseRelMs + (r.offsetMs || 0);
       const delayMs = maxMs - eff;
       const cm = delayMs * speedCmPerMs;
       const steps = Math.round(delayMs / 0.02);
       const isRef = Math.abs(delayMs) < 0.005;
       return `
-        <tr>
-          <td>${r.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}</td>
+        <tr class="slot-row ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
+          <td>${def.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}</td>
           <td>${eff >= 0 ? '+' : ''}${eff.toFixed(2)}</td>
           <td style="font-weight:800;color:var(--green);">${delayMs.toFixed(2)}</td>
           <td>${cm.toFixed(1)}</td>
           <td>${steps}</td>
+          <td><button class="btn-del-slot" data-del="${def.id}" title="슬롯 삭제">삭제</button></td>
         </tr>
       `;
     }).join('');
   }
+
+  // Delegate clicks on both tables (delete button or row selection)
+  [taLiveTableBody, taTableBody].forEach(tbody => {
+    tbody.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('.btn-del-slot');
+      if (delBtn) {
+        e.stopPropagation();
+        deleteSlot(delBtn.dataset.del);
+        return;
+      }
+      const row = e.target.closest('tr[data-ch]');
+      if (row) selectChannelById(row.dataset.ch);
+    });
+  });
 
   btnDownloadWav.addEventListener('click', () => {
     const sr = mode === 'live' ? audioCtx.sampleRate : 48000;
@@ -1389,13 +1535,36 @@
     finally { jsonFileInput.value = ''; }
   });
 
-  btnResetTA.addEventListener('click', () => {
+  function resetAllTA() {
     taResults = {}; lastIR = null;
+    irCtx.clearRect(0, 0, irCanvas.width, irCanvas.height);
     markDoneChips(); renderTATable();
     peakOffsetSlider.value = '0'; peakOffsetSlider.disabled = true;
     peakOffsetVal.textContent = '0.00 ms';
-    taLog.textContent = '측정 기록이 초기화되었습니다.';
-  });
+    taLog.textContent = '전체 측정 기록이 초기화되었습니다.';
+  }
+  btnResetTA.addEventListener('click', resetAllTA);
+  btnResetTAQuick.addEventListener('click', resetAllTA);
+
+  // Initial render of all 5 slots
+  renderTATable();
+
+  const btnForceReload = document.getElementById('btnForceReload');
+  if (btnForceReload) {
+    btnForceReload.addEventListener('click', async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+      } catch (_) {}
+      window.location.reload(true);
+    });
+  }
 })();
 </script>
 </body>
