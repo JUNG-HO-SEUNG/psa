@@ -40,6 +40,8 @@
   .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
   .brand-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
   .brand-dot.sim { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .ver-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(59,130,246,0.16); border: 1px solid rgba(59,130,246,0.4); color: #93c5fd; font-variant-numeric: tabular-nums; }
+  .app-meta { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0 8px; font-variant-numeric: tabular-nums; }
 
   .hud-actions { display: flex; align-items: center; gap: 6px; }
   .pill-btn {
@@ -188,6 +190,7 @@
       <div class="brand">
         <span id="brandDot" class="brand-dot"></span>
         <span>AudioStter TA</span>
+        <span id="verBadge" class="ver-badge">v1.0.4</span>
         <span id="srBadge" style="font-size:10px;color:var(--muted);font-weight:600;">-- Hz</span>
       </div>
       <div class="hud-actions">
@@ -372,6 +375,7 @@
         <span id="calStatus" style="font-size:11px;color:var(--muted);">미적용 (Raw)</span>
       </div>
     </div>
+    <div id="appMeta" class="app-meta">AudioStter TA v1.0.4 · Offline PWA</div>
   </section>
 </div>
 
@@ -392,6 +396,7 @@
 
 <script>
 (() => {
+  const APP_VERSION = '1.0.4';
   // Register Service Worker for offline PWA
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -1358,7 +1363,7 @@
     const p = n => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${p(now.getMonth()+1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
     const payload = {
-      app: 'AudioStter TA', version: '1.0.3', savedAt: now.toISOString(),
+      app: 'AudioStter TA', version: APP_VERSION, savedAt: now.toISOString(),
       temperatureC: parseFloat(tempInput.value) || 22,
       calibrationFile: calFileName, taResults
     };
