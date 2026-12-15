@@ -174,6 +174,26 @@
   }
   .btn-del-slot:hover { background: var(--red); color: #fff; border-color: var(--red); }
   .count-pill { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #1e2636; color: var(--cyan); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .base-in { width: 64px; padding: 4px 5px; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+  .adj-pos { color: #34d399; font-weight: 800; }
+  .adj-neg { color: #fbbf24; font-weight: 800; }
+  .adj-zero { color: var(--muted); font-weight: 600; }
+  .final-val { color: #e6eaf2; font-weight: 800; }
+  .pol-tag { display: inline-block; font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; margin-left: 3px; vertical-align: middle; }
+  .pol-pos { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.45); }
+  .pol-neg { background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+  .refl-tag { display: inline-block; font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; margin-left: 3px; background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); vertical-align: middle; }
+  .mode-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(59,130,246,0.16); border: 1px solid rgba(59,130,246,0.45); color: #93c5fd;
+  }
+  .warn-banner {
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d; border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.45;
+    margin-bottom: 8px; display: none;
+  }
+  .warn-banner.show { display: block; }
 
   /* Bottom 3-Tab Nav */
   .bottom-nav {
@@ -200,7 +220,7 @@
       <div class="brand">
         <span id="brandDot" class="brand-dot"></span>
         <span>AudioStter TA</span>
-        <span id="verBadge" class="ver-badge">v1.0.6</span>
+        <span id="verBadge" class="ver-badge">v1.1.0</span>
         <span id="srBadge" style="font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;">-- Hz</span>
       </div>
       <div class="hud-actions">
@@ -279,7 +299,7 @@
         <div class="tl-seg tl-pink">Fixed Pink 2.0s (R)</div>
         <div class="tl-seg tl-end">End 3k+5k</div>
       </div>
-      <div class="hint">• L 채널(기준 스피커): Start/Ref/End 신호 · R 채널(측정 스피커): 2초 고정 핑크노이즈 (-12 dBFS 안전 출력)</div>
+      <div class="hint">• 표준 48 kHz WAV 생성 (브라우저가 44.1/96 kHz로 녹음해도 자동 리샘플링 매칭)<br>• L 채널(기준 스피커): Start/Ref/End 신호 · R 채널(측정 스피커): 2초 고정 핑크노이즈 (-12 dBFS)</div>
     </div>
 
     <div class="card">
@@ -308,9 +328,15 @@
         </select>
       </div>
 
-      <div class="row">
-        <button id="btnArm" class="btn btn-primary" disabled>자동 대기 시작</button>
-        <label><input id="chkCont" type="checkbox" /> 연속 측정(자동 재대기)</label>
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <button id="btnArm" class="btn btn-primary" disabled>자동 대기 시작</button>
+          <label><input id="chkCont" type="checkbox" /> 연속 측정</label>
+          <label title="직접음보다 큰 실내 반사파가 뒤따를 때 선행 직접음 피크를 우선 선택합니다"><input id="chkDirectGuard" type="checkbox" checked /> 직접음 우선</label>
+        </div>
+        <label class="mode-pill">
+          <input id="chkBaseRef" type="checkbox" checked /> 기존 TA 적용 상태 측정
+        </label>
       </div>
 
       <!-- Virtual External WAV Streamer (Visible only in Virtual Mic mode) -->
@@ -342,24 +368,30 @@
     <div class="card">
       <div class="card-hd">
         <div class="row">
-          <span>전체 채널 측정값</span>
+          <span>기존 TA 대비 보정값</span>
           <span id="taCountPill" class="count-pill">0 / 5</span>
         </div>
-        <button id="btnResetTAQuick" class="btn btn-sm">전체 초기화</button>
+        <div class="row">
+          <button id="btnApplyFinalToBase" class="btn btn-sm btn-cyan" title="계산된 최종값을 기존값 칸으로 복사">최종→기존</button>
+          <button id="btnZeroBase" class="btn btn-sm" title="기존값 모두 0으로 초기화">기존 0</button>
+          <button id="btnResetTAQuick" class="btn btn-sm">측정 초기화</button>
+        </div>
       </div>
+      <div id="shiftWarnLive" class="warn-banner"></div>
       <table>
         <thead>
           <tr>
             <th>채널</th>
-            <th>도달(ms)</th>
-            <th>딜레이(ms)</th>
-            <th>거리(cm)</th>
+            <th>기존(ms)</th>
+            <th>실측(ms)</th>
+            <th>보정(±ms)</th>
+            <th>최종(ms)</th>
             <th>삭제</th>
           </tr>
         </thead>
         <tbody id="taLiveTableBody"></tbody>
       </table>
-      <div class="hint">• 행을 누르면 해당 채널이 선택됩니다. 재측정할 채널은 우측 <b>삭제</b> 버튼으로 슬롯을 비울 수 있습니다.</div>
+      <div class="hint">• <b>기존(ms)</b>에 현재 DSP 딜레이를 입력하고 측정하면, <b>보정(±ms)</b>(+는 늘리기, -는 줄이기)과 <b>최종(ms)</b> 입력값이 자동 계산됩니다.<br>• <b>기존(ms)</b>을 모두 0으로 두고 기존 TA 켠 상태로 측정해도 <b>보정(±ms)</b>만큼 기존 DSP 값에 더하면 정렬됩니다.</div>
     </div>
   </section>
 
@@ -379,17 +411,20 @@
         <thead>
           <tr>
             <th>채널</th>
-            <th>도달(ms)</th>
-            <th>딜레이(ms)</th>
+            <th>기존(ms)</th>
+            <th>보정(±ms)</th>
+            <th>최종(ms)</th>
             <th>거리(cm)</th>
             <th>Helix</th>
             <th>삭제</th>
           </tr>
         </thead>
         <tbody id="taTableBody">
-          <tr><td colspan="5" style="text-align:center;color:var(--muted);">측정된 채널이 없습니다.</td></tr>
+          <tr><td colspan="7" style="text-align:center;color:var(--muted);">측정된 채널이 없습니다.</td></tr>
         </tbody>
       </table>
+      <div id="shiftWarnDsp" class="warn-banner" style="margin-top:8px;margin-bottom:0;"></div>
+      <div class="hint">• <b>기존 TA 적용 상태 측정 ON:</b> 실측 도달값에서 기존 딜레이를 역산(<code>실측 - 기존</code>)해 물리적 최원거리 스피커를 <code>0.00 ms</code> 기준으로 자동 정렬합니다.<br>• <b>최종(ms) = 기존(ms) + 보정(±ms)</b> (항상 0.00 ms 이상 보장)</div>
     </div>
 
     <div class="card">
@@ -410,7 +445,7 @@
         <span id="calStatus" style="font-size:11px;color:var(--muted);">미적용 (Raw)</span>
       </div>
     </div>
-    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.0.6 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
+    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.1.0 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
   </section>
 </div>
 
@@ -431,7 +466,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '1.0.6';
+  const APP_VERSION = '1.1.0';
   // Register Service Worker for offline PWA (auto-reload when new version activates)
   if ('serviceWorker' in navigator) {
     let swReloaded = false;
@@ -544,17 +579,64 @@
     return out;
   }
 
-  // Timeline:
+  const CANONICAL_SR = 48000;
+  const templateCache = new Map();
+
+  function resampleLanczos(src, srcSr, dstSr, a = 4) {
+    if (srcSr === dstSr) return src;
+    const ratio = dstSr / srcSr;
+    const outLen = Math.round(src.length * ratio);
+    const out = new Float32Array(outLen);
+    const invRatio = 1 / ratio;
+    const pi = Math.PI;
+    for (let i = 0; i < outLen; i++) {
+      const x = i * invRatio;
+      const ix = Math.floor(x);
+      let s = 0, wsum = 0;
+      const kStart = Math.max(0, ix - a + 1);
+      const kEnd = Math.min(src.length - 1, ix + a);
+      for (let k = kStart; k <= kEnd; k++) {
+        const d = x - k;
+        let w;
+        if (Math.abs(d) < 1e-12) {
+          w = 1;
+        } else {
+          const pd = pi * d;
+          const pda = pd / a;
+          w = (Math.sin(pd) / pd) * (Math.sin(pda) / pda);
+        }
+        s += src[k] * w;
+        wsum += w;
+      }
+      out[i] = wsum > 1e-12 ? s / wsum : 0;
+    }
+    return out;
+  }
+
+  // Timeline (Canonical 48000 Hz, auto-resampled to live AudioContext SR):
   // L: 0.00-0.20s Start(4k+6.5k) | 0.40-0.70s Ref(3k+ pink) | 3.40-3.60s End(3k+5k)
   // R: 1.10-3.10s Fixed Pink(2.0s)
   // Nominal gap between Ref start (0.40s) and Meas start (1.10s) = 0.70s
-  function buildTemplates(sr) {
-    const refBurst = applyHPF(generatePinkNoise(Math.floor(sr * 0.30), 102938, 0.25, Math.floor(sr * 0.02)), sr, 3000);
-    const measPink = generatePinkNoise(Math.floor(sr * 2.00), 564738, 0.25, Math.floor(sr * 0.05));
-    return { refBurst, measPink, nominalGapSec: 0.70 };
+  function buildTemplates(dstSr) {
+    if (templateCache.has(dstSr)) return templateCache.get(dstSr);
+    let base = templateCache.get(CANONICAL_SR);
+    if (!base) {
+      const ref48 = applyHPF(generatePinkNoise(Math.floor(CANONICAL_SR * 0.30), 102938, 0.25, Math.floor(CANONICAL_SR * 0.02)), CANONICAL_SR, 3000);
+      const meas48 = generatePinkNoise(Math.floor(CANONICAL_SR * 2.00), 564738, 0.25, Math.floor(CANONICAL_SR * 0.05));
+      base = { refBurst: ref48, measPink: meas48, nominalGapSec: 0.70 };
+      templateCache.set(CANONICAL_SR, base);
+    }
+    if (dstSr === CANONICAL_SR) return base;
+    const resampled = {
+      refBurst: resampleLanczos(base.refBurst, CANONICAL_SR, dstSr, 4),
+      measPink: resampleLanczos(base.measPink, CANONICAL_SR, dstSr, 4),
+      nominalGapSec: 0.70
+    };
+    templateCache.set(dstSr, resampled);
+    return resampled;
   }
 
-  function buildAutoTriggerChannels(sr = 48000) {
+  function buildAutoTriggerChannels(sr = CANONICAL_SR) {
     const { refBurst, measPink } = buildTemplates(sr);
     const totalLen = Math.floor(sr * 3.8);
     const left = new Float32Array(totalLen);
@@ -645,7 +727,7 @@
     if (inverse) { for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; } }
   }
 
-  function gccPhat(signal, template, sr, fLow, fHigh) {
+  function gccPhat(signal, template, sr, fLow, fHigh, directGuard = true) {
     let n = 1;
     while (n < signal.length + template.length) n <<= 1;
     const sRe = new Float32Array(n), sIm = new Float32Array(n);
@@ -667,14 +749,59 @@
     }
     fft(rRe, rIm, true);
     const maxLag = Math.max(1, signal.length - template.length);
-    let peakIdx = 0, peakVal = 0, sumSq = 0;
+    let globalIdx = 0, globalVal = 0, sumSq = 0;
     for (let i = 0; i < maxLag; i++) {
       const v = Math.abs(rRe[i]);
       sumSq += v * v;
-      if (v > peakVal) { peakVal = v; peakIdx = i; }
+      if (v > globalVal) { globalVal = v; globalIdx = i; }
     }
-    const snr = 20 * Math.log10(peakVal / (Math.sqrt(sumSq / maxLag) + eps));
-    return { peakIdx, snr, ir: rRe, maxLag };
+    const rms = Math.sqrt(sumSq / maxLag) + eps;
+    const snr = 20 * Math.log10(globalVal / rms);
+
+    let chosenIdx = globalIdx;
+    let reflectionWarn = false;
+
+    // First-arrival direct sound guard (for wideband Mid/High >= 500 Hz span)
+    if (directGuard && (fHigh - fLow) >= 500) {
+      const minGap = Math.max(2, Math.round(sr * 0.0004));
+      const maxLookback = Math.round(sr * 0.006);
+      const sStart = Math.max(1, globalIdx - maxLookback);
+      const sEnd = Math.max(sStart, globalIdx - minGap);
+      const thresh = Math.max(globalVal * 0.55, rms * 10.0);
+      for (let i = sStart; i < sEnd; i++) {
+        const v = Math.abs(rRe[i]);
+        if (v >= thresh && v >= Math.abs(rRe[i - 1]) && v >= Math.abs(rRe[i + 1])) {
+          chosenIdx = i;
+          reflectionWarn = true;
+          break;
+        }
+      }
+    }
+
+    // 3-point parabolic sub-sample interpolation around chosenIdx
+    let frac = 0;
+    if (chosenIdx > 0 && chosenIdx < maxLag - 1) {
+      const y1 = Math.abs(rRe[chosenIdx - 1]);
+      const y2 = Math.abs(rRe[chosenIdx]);
+      const y3 = Math.abs(rRe[chosenIdx + 1]);
+      const denom = y1 - 2 * y2 + y3;
+      if (Math.abs(denom) > 1e-15) {
+        frac = Math.max(-0.5, Math.min(0.5, 0.5 * (y1 - y3) / denom));
+      }
+    }
+
+    const exactIdx = chosenIdx + frac;
+    const sign = rRe[chosenIdx] >= 0 ? 1 : -1;
+    return {
+      peakIdx: chosenIdx,
+      exactIdx,
+      globalIdx,
+      snr,
+      sign,
+      reflectionWarn,
+      ir: rRe,
+      maxLag
+    };
   }
 
   // ==========================================
@@ -701,6 +828,17 @@
   // Selected Channel & Results
   let selectedCh = { id: 'FL_H', name: 'FL High', low: 2500, high: 10000 };
   let taResults = {}; // { id: { name, baseRelMs, offsetMs, snr } }
+  let existingDspMs = { FL_H: 0, FL_M: 0, FR_H: 0, FR_M: 0, SUB: 0 };
+  let useExistingAsBaseline = true;
+  try {
+    const savedBase = JSON.parse(localStorage.getItem('audiostter_ta_existing_ms') || 'null');
+    if (savedBase && typeof savedBase === 'object') {
+      existingDspMs = { ...existingDspMs, ...savedBase };
+    }
+  } catch (_) {}
+  function persistExistingBase() {
+    try { localStorage.setItem('audiostter_ta_existing_ms', JSON.stringify(existingDspMs)); } catch (_) {}
+  }
   let lastIR = null;  // { chId, ir, peakIdx, maxLag, sr }
 
   // Car distances (cm) from driver ear for Virtual Mic simulation
@@ -744,6 +882,7 @@
   const trigSens = document.getElementById('trigSens');
   const btnArm = document.getElementById('btnArm');
   const chkCont = document.getElementById('chkCont');
+  const chkDirectGuard = document.getElementById('chkDirectGuard');
   const simTaBox = document.getElementById('simTaBox');
   const simCarPreset = document.getElementById('simCarPreset');
   const btnSimPlayWav = document.getElementById('btnSimPlayWav');
@@ -764,6 +903,15 @@
   const taLiveTableBody = document.getElementById('taLiveTableBody');
   const taCountPill = document.getElementById('taCountPill');
   const btnResetTAQuick = document.getElementById('btnResetTAQuick');
+  const chkBaseRef = document.getElementById('chkBaseRef');
+  if (chkBaseRef) {
+    chkBaseRef.addEventListener('change', () => {
+      useExistingAsBaseline = chkBaseRef.checked;
+      renderTATable();
+    });
+  }
+  const shiftWarnLive = document.getElementById('shiftWarnLive');
+  const shiftWarnDsp = document.getElementById('shiftWarnDsp');
   const taTableBody = document.getElementById('taTableBody');
   const btnSaveJson = document.getElementById('btnSaveJson');
   const btnLoadJson = document.getElementById('btnLoadJson');
@@ -973,11 +1121,12 @@
   }
 
   function computeGCCPhatTA(recorded, sr) {
+    const useGuard = chkDirectGuard ? chkDirectGuard.checked : true;
     const { refBurst, measPink, nominalGapSec } = buildTemplates(sr);
-    const refRes = gccPhat(recorded, refBurst, sr, 3000, 12000);
-    const tRefIdx = refRes.peakIdx;
+    const refRes = gccPhat(recorded, refBurst, sr, 3000, 12000, useGuard);
+    const tRefExact = refRes.exactIdx;
 
-    const winStart = Math.max(0, Math.floor(tRefIdx + sr * 0.50));
+    const winStart = Math.max(0, Math.floor(refRes.peakIdx + sr * 0.50));
     const winLen = Math.min(recorded.length - winStart, Math.floor(sr * 2.50));
     if (winLen <= measPink.length) {
       taStateTxt.textContent = '측정 실패 (신호 부족)';
@@ -986,19 +1135,38 @@
     }
 
     const measSlice = recorded.subarray(winStart, winStart + winLen);
-    const measRes = gccPhat(measSlice, measPink, sr, selectedCh.low, selectedCh.high);
-    const tMeasIdx = winStart + measRes.peakIdx;
-    const baseRelMs = ((tMeasIdx - tRefIdx) / sr - nominalGapSec) * 1000;
+    const measRes = gccPhat(measSlice, measPink, sr, selectedCh.low, selectedCh.high, useGuard);
+    const tMeasExact = winStart + measRes.exactIdx;
+    const baseRelMs = ((tMeasExact - tRefExact) / sr - nominalGapSec) * 1000;
+    const relPolarity = (measRes.sign * refRes.sign) > 0 ? 1 : -1;
 
-    taResults[selectedCh.id] = { name: selectedCh.name, baseRelMs, offsetMs: 0, snr: measRes.snr };
-    lastIR = { chId: selectedCh.id, ir: measRes.ir, peakIdx: measRes.peakIdx, maxLag: measRes.maxLag, sr };
+    taResults[selectedCh.id] = {
+      name: selectedCh.name,
+      baseRelMs,
+      offsetMs: 0,
+      snr: measRes.snr,
+      polarity: relPolarity,
+      reflectionWarn: measRes.reflectionWarn
+    };
+    lastIR = {
+      chId: selectedCh.id,
+      ir: measRes.ir,
+      peakIdx: measRes.peakIdx,
+      globalIdx: measRes.globalIdx,
+      reflectionWarn: measRes.reflectionWarn,
+      maxLag: measRes.maxLag,
+      sr
+    };
 
     peakOffsetSlider.value = '0';
     peakOffsetVal.textContent = '0.00 ms';
     peakOffsetSlider.disabled = false;
 
-    taStateTxt.textContent = `완료 (SNR ${measRes.snr.toFixed(1)} dB)`;
-    taLog.textContent = `${selectedCh.name}: 기준 대비 ${baseRelMs >= 0 ? '+' : ''}${baseRelMs.toFixed(2)} ms (Ref SNR ${refRes.snr.toFixed(1)} dB)`;
+    const polTxt = relPolarity > 0 ? '정위상(+)' : '역위상(-)';
+    const srNote = sr !== CANONICAL_SR ? ` · ${sr}Hz 리샘플링 보정` : '';
+    const reflNote = measRes.reflectionWarn ? ' · ⚠ 후방 반사파 감지(선행 직접음 자동 선택)' : '';
+    taStateTxt.textContent = `완료 (SNR ${measRes.snr.toFixed(1)} dB · ${polTxt})`;
+    taLog.textContent = `${selectedCh.name}: 기준 대비 ${baseRelMs >= 0 ? '+' : ''}${baseRelMs.toFixed(3)} ms · ${polTxt} (Ref ${refRes.snr.toFixed(1)} dB${srNote}${reflNote})`;
 
     markDoneChips();
     drawIR();
@@ -1039,9 +1207,20 @@
     }
     irCtx.stroke();
 
+    // If a stronger late reflection was guarded, show it as an amber dashed marker
+    if (lastIR.reflectionWarn && lastIR.globalIdx !== peakIdx && lastIR.globalIdx >= start && lastIR.globalIdx <= end) {
+      const gx = ((lastIR.globalIdx - start) / (end - start)) * w;
+      irCtx.save();
+      irCtx.strokeStyle = 'rgba(245,158,11,0.75)';
+      irCtx.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]);
+      irCtx.lineWidth = 1.5 * devicePixelRatio;
+      irCtx.beginPath(); irCtx.moveTo(gx, 0); irCtx.lineTo(gx, h); irCtx.stroke();
+      irCtx.restore();
+    }
+
     // Auto peak (red)
     const px = ((peakIdx - start) / (end - start)) * w;
-    irCtx.strokeStyle = 'rgba(239,68,68,0.75)';
+    irCtx.strokeStyle = 'rgba(239,68,68,0.85)';
     irCtx.beginPath(); irCtx.moveTo(px, 0); irCtx.lineTo(px, h); irCtx.stroke();
 
     // Manual adjusted peak (green)
@@ -1167,7 +1346,11 @@
     // Reference speaker is FL_H
     const refDistCm = preset.FL_H;
     const chDistCm = preset[selectedCh.id] || 110;
-    const relDelayMs = (chDistCm - refDistCm) / speedCmPerMs;
+    const physRelMs = (chDistCm - refDistCm) / speedCmPerMs;
+    const simCurRef = useExistingAsBaseline && Number.isFinite(existingDspMs.FL_H) ? existingDspMs.FL_H : 0;
+    const simCurCh  = useExistingAsBaseline && Number.isFinite(existingDspMs[selectedCh.id]) ? existingDspMs[selectedCh.id] : 0;
+    // Actual acoustic arrival when DSP TA is ON = physical_flight + existing_DSP_delay
+    const relDelayMs = physRelMs + (simCurCh - simCurRef);
     const baseLag = Math.floor(sr * 0.15); // 150ms acoustic flight + lead-in
     const measLag = Math.max(0, baseLag + Math.round((relDelayMs / 1000) * sr));
     const reflLag = measLag + Math.round(sr * 0.0022); // +2.2ms early reflection
@@ -1383,25 +1566,80 @@
     taLog.textContent = `${chName} 슬롯이 삭제되었습니다. 재측정할 수 있습니다.`;
   }
 
-  function renderTATable() {
+  function computeCorrectionRows() {
     const measuredKeys = CHANNEL_DEFS.map(c => c.id).filter(id => !!taResults[id]);
-    taCountPill.textContent = `${measuredKeys.length} / ${CHANNEL_DEFS.length}`;
+    const hasAnyExisting = measuredKeys.some(k => (Number.isFinite(existingDspMs[k]) ? existingDspMs[k] : 0) > 0.001);
 
-    let maxMs = -Infinity;
+    // Core Acoustic Math:
+    // Measured relative arrival m_k = (physical_flight_k + cur_k) - ref_arrival  [when TA ON]
+    // Therefore underlying physical flight (up to constant) is: p_k = m_k - cur_k
+    // Aligning all channels to physically farthest speaker (max_i p_i):
+    //   final_k = max_i(m_i - cur_i) - (m_k - cur_k)  >= 0.00 ms ALWAYS!
+    //   delta_k = final_k - cur_k  (exact +/- correction to apply to existing DSP delay!)
+    // When TA OFF (measured with DSP delays at 0ms):
+    //   p_k = m_k, final_k = max_i(m_i) - m_k, delta_k = final_k - cur_k.
+    let maxPhys = -Infinity;
+    const measMap = {};
+    const physMap = {};
     measuredKeys.forEach(k => {
-      const eff = taResults[k].baseRelMs + (taResults[k].offsetMs || 0);
-      if (eff > maxMs) maxMs = eff;
+      const curMs = Number.isFinite(existingDspMs[k]) ? existingDspMs[k] : 0;
+      const measMs = taResults[k].baseRelMs + (taResults[k].offsetMs || 0);
+      const physEst = useExistingAsBaseline ? (measMs - curMs) : measMs;
+      measMap[k] = measMs;
+      physMap[k] = physEst;
+      if (physEst > maxPhys) maxPhys = physEst;
     });
+
     const speedCmPerMs = getSpeedOfSound() / 10;
 
-    // Render Live Summary Table (Auto TA Tab) — always shows all 5 slots
-    taLiveTableBody.innerHTML = CHANNEL_DEFS.map(def => {
-      const r = taResults[def.id];
+    return {
+      measuredCount: measuredKeys.length,
+      hasAnyExisting,
+      rows: CHANNEL_DEFS.map(def => {
+        const curMs = Number.isFinite(existingDspMs[def.id]) ? existingDspMs[def.id] : 0;
+        const r = taResults[def.id];
+        if (!r) {
+          return { def, measured: false, curMs, measMs: null, deltaMs: null, finalMs: null, cm: null, steps: null, isRef: false };
+        }
+        const measMs = measMap[def.id];
+        const finalMs = Math.max(0, maxPhys - physMap[def.id]);
+        const deltaMs = finalMs - curMs;
+        const cm = finalMs * speedCmPerMs;
+        const steps = Math.round(finalMs / 0.02);
+        const isRef = Math.abs(finalMs) < 0.005;
+        const polarity = r.polarity || 1;
+        const reflectionWarn = !!r.reflectionWarn;
+        return { def, measured: true, curMs, measMs, deltaMs, finalMs, cm, steps, isRef, polarity, reflectionWarn };
+      })
+    };
+  }
+
+  function renderTATable() {
+    const { measuredCount, hasAnyExisting, rows } = computeCorrectionRows();
+    taCountPill.textContent = `${measuredCount} / ${CHANNEL_DEFS.length}`;
+
+    let infoText = '';
+    if (measuredCount > 0 && useExistingAsBaseline && !hasAnyExisting) {
+      infoText = '기존(ms)이 모두 0.00입니다. 현재 DSP 딜레이가 적용된 상태라면 표의 <b>보정(±ms)</b> 값을 기존 DSP 값에 더하거나, <b>기존(ms)</b> 칸에 현재 DSP 값을 입력하면 최종 입력값까지 자동 계산됩니다.';
+    } else if (measuredCount > 0 && !useExistingAsBaseline) {
+      infoText = '<b>0ms 초기화 측정 모드</b>입니다. DSP 타임얼라이먼트를 끄고 측정한 결과로 계산 중입니다.';
+    }
+    [shiftWarnLive, shiftWarnDsp].forEach(el => {
+      if (!el) return;
+      el.innerHTML = infoText;
+      el.classList.toggle('show', !!infoText);
+    });
+
+    // Render Live Summary Table (Auto TA Tab) — all 5 slots
+    taLiveTableBody.innerHTML = rows.map(row => {
+      const { def, measured, curMs, measMs, deltaMs, finalMs, isRef, polarity, reflectionWarn } = row;
       const isSel = selectedCh.id === def.id;
-      if (!r) {
+      const curInputHtml = `<input type="number" class="base-in" data-base="${def.id}" step="0.02" min="0" value="${curMs.toFixed(2)}" title="기존 DSP 딜레이(ms)" />`;
+      if (!measured) {
         return `
           <tr class="slot-row empty-slot ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
             <td>${def.name}</td>
+            <td>${curInputHtml}</td>
             <td>--</td>
             <td>--</td>
             <td>--</td>
@@ -1409,29 +1647,31 @@
           </tr>
         `;
       }
-      const eff = r.baseRelMs + (r.offsetMs || 0);
-      const delayMs = maxMs - eff;
-      const cm = delayMs * speedCmPerMs;
-      const isRef = Math.abs(delayMs) < 0.005;
+      const dCls = deltaMs > 0.005 ? 'adj-pos' : (deltaMs < -0.005 ? 'adj-neg' : 'adj-zero');
+      const dStr = (deltaMs >= 0.005 ? '+' : (deltaMs <= -0.005 ? '' : '')) + (Math.abs(deltaMs) < 0.005 ? '0.00' : deltaMs.toFixed(2));
+      const mStr = (measMs >= 0 ? '+' : '') + measMs.toFixed(2);
       return `
         <tr class="slot-row ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
-          <td>${def.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}</td>
-          <td>${eff >= 0 ? '+' : ''}${eff.toFixed(2)}</td>
-          <td style="font-weight:800;color:var(--green);">${delayMs.toFixed(2)}</td>
-          <td>${cm.toFixed(1)}</td>
+          <td>${def.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}<span class="pol-tag ${polarity > 0 ? 'pol-pos' : 'pol-neg'}" title="상대 IR 극성">${polarity > 0 ? '+' : '-'}</span>${reflectionWarn ? '<span class="refl-tag" title="후방 강반사 감지 · 선행 직접음 선택">반사</span>' : ''}</td>
+          <td>${curInputHtml}</td>
+          <td style="color:var(--muted);">${mStr}</td>
+          <td class="${dCls}">${dStr}</td>
+          <td class="final-val">${finalMs.toFixed(2)}</td>
           <td><button class="btn-del-slot" data-del="${def.id}" title="슬롯 삭제">삭제</button></td>
         </tr>
       `;
     }).join('');
 
-    // Render Full DSP Table (DSP / Setup Tab) — always shows all 5 slots + Helix steps + Delete
-    taTableBody.innerHTML = CHANNEL_DEFS.map(def => {
-      const r = taResults[def.id];
+    // Render Full DSP Table (DSP / Setup Tab) — all 5 slots + cm + Helix + Delete
+    taTableBody.innerHTML = rows.map(row => {
+      const { def, measured, curMs, deltaMs, finalMs, cm, steps, isRef, polarity, reflectionWarn } = row;
       const isSel = selectedCh.id === def.id;
-      if (!r) {
+      const curInputHtml = `<input type="number" class="base-in" data-base="${def.id}" step="0.02" min="0" value="${curMs.toFixed(2)}" title="기존 DSP 딜레이(ms)" />`;
+      if (!measured) {
         return `
           <tr class="slot-row empty-slot ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
             <td>${def.name}</td>
+            <td>${curInputHtml}</td>
             <td>--</td>
             <td>--</td>
             <td>--</td>
@@ -1440,16 +1680,14 @@
           </tr>
         `;
       }
-      const eff = r.baseRelMs + (r.offsetMs || 0);
-      const delayMs = maxMs - eff;
-      const cm = delayMs * speedCmPerMs;
-      const steps = Math.round(delayMs / 0.02);
-      const isRef = Math.abs(delayMs) < 0.005;
+      const dCls = deltaMs > 0.005 ? 'adj-pos' : (deltaMs < -0.005 ? 'adj-neg' : 'adj-zero');
+      const dStr = (deltaMs >= 0.005 ? '+' : '') + (Math.abs(deltaMs) < 0.005 ? '0.00' : deltaMs.toFixed(2));
       return `
         <tr class="slot-row ${isSel ? 'active-slot' : ''}" data-ch="${def.id}">
-          <td>${def.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}</td>
-          <td>${eff >= 0 ? '+' : ''}${eff.toFixed(2)}</td>
-          <td style="font-weight:800;color:var(--green);">${delayMs.toFixed(2)}</td>
+          <td>${def.name}${isRef ? '<span class="badge-ref">기준</span>' : ''}<span class="pol-tag ${polarity > 0 ? 'pol-pos' : 'pol-neg'}" title="상대 IR 극성">${polarity > 0 ? '+' : '-'}</span>${reflectionWarn ? '<span class="refl-tag" title="후방 강반사 감지 · 선행 직접음 선택">반사</span>' : ''}</td>
+          <td>${curInputHtml}</td>
+          <td class="${dCls}">${dStr}</td>
+          <td class="final-val">${finalMs.toFixed(2)}</td>
           <td>${cm.toFixed(1)}</td>
           <td>${steps}</td>
           <td><button class="btn-del-slot" data-del="${def.id}" title="슬롯 삭제">삭제</button></td>
@@ -1458,9 +1696,22 @@
     }).join('');
   }
 
-  // Delegate clicks on both tables (delete button or row selection)
+  // Sync existing DSP ms input changes across both tables
   [taLiveTableBody, taTableBody].forEach(tbody => {
+    tbody.addEventListener('change', (e) => {
+      const inp = e.target.closest('input.base-in');
+      if (!inp) return;
+      const chId = inp.dataset.base;
+      const val = Math.max(0, parseFloat(inp.value) || 0);
+      existingDspMs[chId] = val;
+      persistExistingBase();
+      renderTATable();
+    });
     tbody.addEventListener('click', (e) => {
+      if (e.target.closest('input.base-in')) {
+        e.stopPropagation();
+        return;
+      }
       const delBtn = e.target.closest('.btn-del-slot');
       if (delBtn) {
         e.stopPropagation();
@@ -1473,11 +1724,10 @@
   });
 
   btnDownloadWav.addEventListener('click', () => {
-    const sr = mode === 'live' ? audioCtx.sampleRate : 48000;
-    const blob = createAutoTriggerWavBlob(sr);
+    const blob = createAutoTriggerWavBlob(CANONICAL_SR);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `audiostter_autotrig_pink_${sr}Hz.wav`;
+    a.href = url; a.download = `audiostter_autotrig_pink_${CANONICAL_SR}Hz.wav`;
     a.click(); URL.revokeObjectURL(url);
   });
 
@@ -1508,10 +1758,29 @@
     const now = new Date();
     const p = n => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${p(now.getMonth()+1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
+    const { rows } = computeCorrectionRows();
+    const computedSummary = {};
+    rows.forEach(r => {
+      computedSummary[r.def.id] = {
+        channel: r.def.name,
+        measured: r.measured,
+        existingMs: Number(r.curMs.toFixed(2)),
+        measuredRelMs: r.measured ? Number(r.measMs.toFixed(2)) : null,
+        correctionDeltaMs: r.measured ? Number(r.deltaMs.toFixed(2)) : null,
+        finalDspMs: r.measured ? Number(r.finalMs.toFixed(2)) : null,
+        distanceCm: r.measured ? Number(r.cm.toFixed(1)) : null,
+        helixSteps002ms: r.measured ? r.steps : null,
+        irPolarity: r.measured ? (r.polarity > 0 ? '+' : '-') : null,
+        reflectionGuarded: r.measured ? r.reflectionWarn : false
+      };
+    });
     const payload = {
       app: 'AudioStter TA', version: APP_VERSION, savedAt: now.toISOString(),
       temperatureC: parseFloat(tempInput.value) || 22,
-      calibrationFile: calFileName, taResults
+      calibrationFile: calFileName,
+      existingDspMs: { ...existingDspMs },
+      taResults,
+      computedSummary
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1527,6 +1796,10 @@
       const d = JSON.parse(await f.text());
       if (!d.taResults) throw new Error('올바른 세션 JSON이 아닙니다.');
       if (Number.isFinite(d.temperatureC)) tempInput.value = d.temperatureC;
+      if (d.existingDspMs && typeof d.existingDspMs === 'object') {
+        existingDspMs = { FL_H: 0, FL_M: 0, FR_H: 0, FR_M: 0, SUB: 0, ...d.existingDspMs };
+        persistExistingBase();
+      }
       taResults = d.taResults;
       speedTxt.textContent = `음속 ${getSpeedOfSound().toFixed(1)} m/s`;
       markDoneChips(); renderTATable();
@@ -1545,6 +1818,30 @@
   }
   btnResetTA.addEventListener('click', resetAllTA);
   btnResetTAQuick.addEventListener('click', resetAllTA);
+
+  const btnZeroBase = document.getElementById('btnZeroBase');
+  if (btnZeroBase) {
+    btnZeroBase.addEventListener('click', () => {
+      CHANNEL_DEFS.forEach(c => { existingDspMs[c.id] = 0; });
+      persistExistingBase();
+      renderTATable();
+      taLog.textContent = '모든 채널의 기존(ms) 값이 0.00으로 초기화되었습니다.';
+    });
+  }
+
+  const btnApplyFinalToBase = document.getElementById('btnApplyFinalToBase');
+  if (btnApplyFinalToBase) {
+    btnApplyFinalToBase.addEventListener('click', () => {
+      const { measuredCount, rows } = computeCorrectionRows();
+      if (!measuredCount) { alert('반영할 측정 결과가 없습니다.'); return; }
+      rows.forEach(r => {
+        if (r.measured) existingDspMs[r.def.id] = Number(r.finalMs.toFixed(2));
+      });
+      persistExistingBase();
+      renderTATable();
+      taLog.textContent = '계산된 최종(ms) 값을 기존(ms) 칸에 반영했습니다. DSP 적용 후 재측정해 0.00ms 오차를 확인하세요.';
+    });
+  }
 
   // Initial render of all 5 slots
   renderTATable();
