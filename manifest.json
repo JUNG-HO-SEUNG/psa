@@ -1,0 +1,30 @@
+{
+  "name": "AudioStter TA — iMM-6C Pink Noise Time Alignment",
+  "short_name": "AudioStter TA",
+  "description": "Dayton Audio iMM-6C 마이크와 핑크노이즈(GCC-PHAT 자동 트리거 및 실시간 위상 합산)를 이용한 오프라인 카오디오 타임얼라이먼트 튜닝 웹 앱",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e14",
+  "theme_color": "#0f1115",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
