@@ -62,6 +62,44 @@
   .meter-txt { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 68px; text-align: right; }
   .clip-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: var(--red); color: #fff; display: none; }
   .clip-tag.show { display: inline-block; }
+  .mic-info-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    margin-top: 5px; font-size: 10px; color: var(--muted);
+  }
+  .mic-label {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 78%; font-weight: 600;
+  }
+  .mic-label.live { color: #6ee7b7; }
+  .mic-label.sim { color: #67e8f9; }
+  .diag-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    margin: 6px 0 8px;
+  }
+  .diag-box {
+    background: #0a0f18; border: 1px solid var(--border); border-radius: 7px;
+    padding: 5px 6px; text-align: center;
+  }
+  .diag-k { font-size: 9px; color: var(--muted); display: block; margin-bottom: 1px; }
+  .diag-v { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+  .diag-v.hot { color: #34d399; }
+  .diag-v.warn { color: #fbbf24; }
+  .sig-switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+    background: #0a0f18; border: 1px solid var(--border); border-radius: 9px;
+    padding: 3px; margin-bottom: 8px;
+  }
+  .sig-btn {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    border-radius: 7px; padding: 7px 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+    text-align: center; transition: all 0.15s;
+  }
+  .sig-btn.active {
+    background: rgba(59,130,246,0.22); border-color: rgba(59,130,246,0.6); color: #fff;
+  }
+  .sig-btn.active.sweep-on {
+    background: rgba(16,185,129,0.20); border-color: rgba(16,185,129,0.55); color: #6ee7b7;
+  }
 
   /* Main Container */
   .wrap { max-width: 560px; margin: 0 auto; padding: 10px 12px; }
@@ -123,9 +161,9 @@
   }
   .sim-box.show { display: block; }
 
-  /* Pure Pink Noise WAV Timeline */
+  /* Pure Pink Noise WAV Timeline (4.1s: 0.6s lead + 0.3s Ref + 0.4s gap + 2.0s Pink + 0.8s tail) */
   .timeline {
-    display: grid; grid-template-columns: 16% 12% 52% 20%; gap: 3px;
+    display: grid; grid-template-columns: 15% 17% 10% 42% 16%; gap: 3px;
     margin: 8px 0; font-size: 10px; font-weight: 700; text-align: center;
   }
   .tl-seg { padding: 5px 2px; border-radius: 5px; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -219,7 +257,7 @@
       <div class="brand">
         <span id="brandDot" class="brand-dot"></span>
         <span>AudioStter TA</span>
-        <span id="verBadge" class="ver-badge">v1.1.1</span>
+        <span id="verBadge" class="ver-badge">v1.2.0</span>
         <span id="srBadge" style="font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;">-- Hz</span>
       </div>
       <div class="hud-actions">
@@ -234,6 +272,10 @@
         <div id="meterPeak" class="meter-peak"></div>
       </div>
       <div id="meterTxt" class="meter-txt">-∞ dBFS</div>
+    </div>
+    <div class="mic-info-row">
+      <span id="micDeviceTxt" class="mic-label">입력 장치: 대기 중 (MIC 시작을 누르세요)</span>
+      <span id="ctxStateTxt" style="font-variant-numeric:tabular-nums;">OFF</span>
     </div>
   </div>
 </div>
@@ -289,21 +331,26 @@
   <section id="tab-ta" class="panel">
     <div class="card">
       <div class="card-hd">
-        <span>순수 핑크노이즈 전용 WAV (3.6s · 시작음 없음)</span>
+        <span id="wavCardTitle">로그 사인 스윕 전용 WAV (4.3s · 고인식률)</span>
         <button id="btnDownloadWav" class="btn btn-sm btn-green">WAV 다운로드</button>
       </div>
+      <div class="sig-switch" id="sigModeSwitch">
+        <button type="button" class="sig-btn active sweep-on" data-sig="sweep">로그 사인 스윕 (권장)</button>
+        <button type="button" class="sig-btn" data-sig="pink">순수 핑크노이즈</button>
+      </div>
       <div class="timeline">
-        <div class="tl-seg tl-ref">Ref 핑크 0.3s (L)</div>
+        <div class="tl-seg tl-gap">앞무음 0.6s</div>
+        <div id="tlRefSeg" class="tl-seg tl-ref">L 스윕 3.5~12k</div>
         <div class="tl-seg tl-gap">0.4s</div>
-        <div class="tl-seg tl-pink">측정 핑크노이즈 2.0s (R)</div>
+        <div id="tlMeasSeg" class="tl-seg tl-pink">R 스윕 30~16k (2.2s)</div>
         <div class="tl-seg tl-gap">무음 0.8s</div>
       </div>
-      <div class="hint">• 시작음·종료음(삐- 소리) 없이 <b>100% 핑크노이즈</b>로만 구성됩니다. (48 kHz 표준 · 44.1/96 kHz 자동 리샘플링)<br>• L 채널(기준 스피커): 0.3초 고역 핑크 기준음 · R 채널(측정 스피커): 2초 핑크노이즈 (-12 dBFS)</div>
+      <div id="wavHintTxt" class="hint">• <b>로그 사인 스윕(REW 방식):</b> 핑크노이즈 대비 RMS 에너지가 +10 dB 높아 실내 소음·저볼륨에서도 인식률이 뛰어납니다. (앞 무음 0.6초 · 48 kHz 표준)<br>• L(기준 트위터): 0.6~0.9초 3.5~12 kHz 스윕(-10 dBFS) · R(측정 스피커): 1.3~3.5초 30 Hz~16 kHz 스윕(-10 dBFS)</div>
     </div>
 
     <div class="card">
       <div class="card-hd">
-        <span>채널 선택 및 순수 핑크노이즈 측정</span>
+        <span id="taCardTitle">채널 선택 및 로그 사인 스윕 측정</span>
         <span id="taStateTxt" style="font-size:11px;color:var(--yellow);">대기 중</span>
       </div>
 
@@ -327,10 +374,18 @@
         </select>
       </div>
 
+      <!-- Real-Time Trigger Diagnostics HUD -->
+      <div class="diag-grid" id="trigDiagGrid">
+        <div class="diag-box"><span class="diag-k">현재 RMS</span><span id="diagRms" class="diag-v">--</span></div>
+        <div class="diag-box"><span class="diag-k">바닥 소음</span><span id="diagFloor" class="diag-v">--</span></div>
+        <div class="diag-box"><span class="diag-k">감지 문턱</span><span id="diagGate" class="diag-v">--</span></div>
+        <div class="diag-box"><span class="diag-k">트리거</span><span id="diagHit" class="diag-v">OFF</span></div>
+      </div>
+
       <div class="row" style="justify-content:space-between;">
         <div class="row">
           <button id="btnArm" class="btn btn-primary" disabled>자동 대기 시작</button>
-          <button id="btnManualRec" class="btn btn-sm" disabled title="트리거 없이 4.6초간 즉시 녹음하여 측정">수동 측정(4.6s)</button>
+          <button id="btnManualRec" class="btn btn-sm" disabled title="트리거 없이 6.5초간 즉시 녹음하여 측정 (버튼 후 2.5초 내 재생 권장)">수동 측정(6.5s)</button>
         </div>
         <label class="mode-pill">
           <input id="chkBaseRef" type="checkbox" checked /> 기존 TA 적용 상태 측정
@@ -349,9 +404,9 @@
             <option value="sedan">차량: 세단</option>
             <option value="compact">차량: 소형차 (캐스퍼급)</option>
           </select>
-          <button id="btnSimPlayWav" class="btn btn-sm btn-cyan">가상 순수 핑크노이즈 재생</button>
+          <button id="btnSimPlayWav" class="btn btn-sm btn-cyan">가상 측정 신호 재생</button>
         </div>
-        <div class="hint">※ 가상마이크 모드에서는 [자동 대기 시작] 또는 [수동 측정]을 누르면 시작음 없이 순수 핑크노이즈로 즉시 측정됩니다.</div>
+        <div class="hint">※ 가상마이크 모드에서는 [자동 대기 시작] 또는 [수동 측정]을 누르면 선택한 음원(스윕/핑크)으로 즉시 측정됩니다.</div>
       </div>
 
       <div id="taLog" class="hint" style="margin-top:8px;">MIC 또는 가상마이크를 먼저 시작하세요.</div>
@@ -430,7 +485,15 @@
     </div>
 
     <div class="card">
-      <div class="card-hd"><span>환경 및 iMM-6C 캘리브레이션</span></div>
+      <div class="card-hd"><span>마이크 입력 · 환경 · iMM-6C 캘리브레이션</span></div>
+      <div class="row" style="margin-bottom:10px;justify-content:space-between;">
+        <label style="flex:1;min-width:180px;">마이크 장치
+          <select id="micSelect" style="flex:1;max-width:260px;">
+            <option value="">시스템 기본 마이크 (자동)</option>
+          </select>
+        </label>
+        <button id="btnRefreshMics" class="btn btn-sm">목록 갱신</button>
+      </div>
       <div class="row" style="margin-bottom:10px;">
         <label>기온(°C) <input id="tempInput" type="number" value="22" step="1" style="width:60px;" /></label>
         <span id="speedTxt" style="font-size:11px;color:var(--muted);">음속 344.6 m/s</span>
@@ -447,7 +510,7 @@
         <span id="calStatus" style="font-size:11px;color:var(--muted);">미적용 (Raw)</span>
       </div>
     </div>
-    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.1.1 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
+    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.2.0 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
   </section>
 </div>
 
@@ -468,7 +531,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '1.1.1';
+  const APP_VERSION = '1.2.0';
   // Register Service Worker for offline PWA (auto-reload when new version activates)
   if ('serviceWorker' in navigator) {
     let swReloaded = false;
@@ -569,6 +632,19 @@
     return out;
   }
 
+  function normalizePeak(buf, targetPeak = 0.25) {
+    let maxAbs = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const a = Math.abs(buf[i]);
+      if (a > maxAbs) maxAbs = a;
+    }
+    if (maxAbs < 1e-12) return buf;
+    const scale = targetPeak / maxAbs;
+    const out = new Float32Array(buf.length);
+    for (let i = 0; i < buf.length; i++) out[i] = buf[i] * scale;
+    return out;
+  }
+
   const CANONICAL_SR = 48000;
   const templateCache = new Map();
 
@@ -603,42 +679,90 @@
     return out;
   }
 
-  // Pure Pink Noise Timeline (Canonical 48000 Hz, ZERO sine start/end tones!):
-  // L: 0.10-0.40s Ref Pink Burst (0.30s, 3kHz+ HPF)
-  // R: 0.80-2.80s Fixed-Seed Pink Noise (2.00s, -12 dBFS)
-  // Tail: 2.80-3.60s Silence (0.80s)
-  // Nominal gap between Ref start (0.10s) and Meas start (0.80s) = 0.70s
-  function buildTemplates(dstSr) {
-    if (templateCache.has(dstSr)) return templateCache.get(dstSr);
-    let base = templateCache.get(CANONICAL_SR);
+  function generateLogSweep(length, sr, f1, f2, gain = 0.316, fadeInMs = 15, fadeOutMs = 15) {
+    const out = new Float32Array(length);
+    const T = length / sr;
+    const L = T / Math.log(f2 / f1);
+    const twoPiF1L = 2 * Math.PI * f1 * L;
+    const fi = Math.min(Math.floor(sr * fadeInMs / 1000), length >> 2);
+    const fo = Math.min(Math.floor(sr * fadeOutMs / 1000), length >> 2);
+    for (let i = 0; i < length; i++) {
+      const t = i / sr;
+      let env = 1;
+      if (i < fi) env = 0.5 * (1 - Math.cos(Math.PI * i / fi));
+      else if (i >= length - fo) env = 0.5 * (1 - Math.cos(Math.PI * (length - i) / fo));
+      out[i] = Math.sin(twoPiF1L * (Math.exp(t / L) - 1)) * gain * env;
+    }
+    return out;
+  }
+
+  // Dual-Mode Canonical 48000 Hz Templates (auto-resampled via Lanczos-4 to live AudioContext SR):
+  // Mode 'sweep' (4.30s): Lead 0.60s | L 0.60-0.90s Log Sweep 3.5-12kHz | R 1.30-3.50s Log Sweep 30-16kHz (2.20s) | Tail 0.80s
+  // Mode 'pink'  (4.10s): Lead 0.60s | L 0.60-0.90s Ref Pink 3kHz+ (-12dBFS) | R 1.30-3.30s Fixed Pink (2.00s) | Tail 0.80s
+  // Nominal gap between L start (0.60s) and R start (1.30s) = 0.70s in BOTH modes.
+  function buildTemplates(sigMode, dstSr) {
+    const key = `${sigMode}_${dstSr}`;
+    if (templateCache.has(key)) return templateCache.get(key);
+
+    const baseKey = `${sigMode}_${CANONICAL_SR}`;
+    let base = templateCache.get(baseKey);
     if (!base) {
-      const ref48 = applyHPF(generatePinkNoise(Math.floor(CANONICAL_SR * 0.30), 102938, 0.25, Math.floor(CANONICAL_SR * 0.02)), CANONICAL_SR, 3000);
-      const meas48 = generatePinkNoise(Math.floor(CANONICAL_SR * 2.00), 564738, 0.25, Math.floor(CANONICAL_SR * 0.05));
-      base = { refBurst: ref48, measPink: meas48, nominalGapSec: 0.70 };
-      templateCache.set(CANONICAL_SR, base);
+      if (sigMode === 'sweep') {
+        const ref48 = generateLogSweep(Math.floor(CANONICAL_SR * 0.30), CANONICAL_SR, 3500, 12000, 0.316, 12, 12);
+        const meas48 = generateLogSweep(Math.floor(CANONICAL_SR * 2.20), CANONICAL_SR, 30, 16000, 0.316, 20, 20);
+        base = {
+          refBurst: ref48,
+          measSig: meas48,
+          nominalGapSec: 0.70,
+          totalSec: 4.30,
+          postRecSec: 3.30,
+          refF1: 3500,
+          refF2: 12000,
+          minTailSec: 2.65,
+          measWinSec: 2.70
+        };
+      } else {
+        const ref48 = normalizePeak(
+          applyHPF(generatePinkNoise(Math.floor(CANONICAL_SR * 0.30), 102938, 0.25, Math.floor(CANONICAL_SR * 0.02)), CANONICAL_SR, 3000),
+          0.25
+        );
+        const meas48 = generatePinkNoise(Math.floor(CANONICAL_SR * 2.00), 564738, 0.25, Math.floor(CANONICAL_SR * 0.05));
+        base = {
+          refBurst: ref48,
+          measSig: meas48,
+          nominalGapSec: 0.70,
+          totalSec: 4.10,
+          postRecSec: 3.10,
+          refF1: 3000,
+          refF2: 12000,
+          minTailSec: 2.55,
+          measWinSec: 2.50
+        };
+      }
+      templateCache.set(baseKey, base);
     }
     if (dstSr === CANONICAL_SR) return base;
     const resampled = {
+      ...base,
       refBurst: resampleLanczos(base.refBurst, CANONICAL_SR, dstSr, 4),
-      measPink: resampleLanczos(base.measPink, CANONICAL_SR, dstSr, 4),
-      nominalGapSec: 0.70
+      measSig: resampleLanczos(base.measSig, CANONICAL_SR, dstSr, 4)
     };
-    templateCache.set(dstSr, resampled);
+    templateCache.set(key, resampled);
     return resampled;
   }
 
-  function buildPurePinkChannels(sr = CANONICAL_SR) {
-    const { refBurst, measPink } = buildTemplates(sr);
-    const totalLen = Math.floor(sr * 3.60);
+  function buildSignalChannels(sigMode, sr = CANONICAL_SR) {
+    const { refBurst, measSig, totalSec } = buildTemplates(sigMode, sr);
+    const totalLen = Math.floor(sr * totalSec);
     const left = new Float32Array(totalLen);
     const right = new Float32Array(totalLen);
-    left.set(refBurst, Math.floor(sr * 0.10));
-    right.set(measPink, Math.floor(sr * 0.80));
+    left.set(refBurst, Math.floor(sr * 0.60));
+    right.set(measSig, Math.floor(sr * 1.30));
     return { left, right, totalLen };
   }
 
-  function createPurePinkWavBlob(sr = CANONICAL_SR) {
-    const { left, right, totalLen } = buildPurePinkChannels(sr);
+  function createSignalWavBlob(sigMode, sr = CANONICAL_SR) {
+    const { left, right, totalLen } = buildSignalChannels(sigMode, sr);
     const dataBytes = totalLen * 2 * 2;
     const buf = new ArrayBuffer(44 + dataBytes);
     const v = new DataView(buf);
@@ -694,7 +818,7 @@
     if (inverse) { for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; } }
   }
 
-  function gccPhat(signal, template, sr, fLow, fHigh, directGuard = true) {
+  function correlateIR(signal, template, sr, fLow, fHigh, directGuard = true, method = 'deconv') {
     let n = 1;
     while (n < signal.length + template.length) n <<= 1;
     const sRe = new Float32Array(n), sIm = new Float32Array(n);
@@ -705,12 +829,39 @@
     const kL = Math.max(1, Math.floor(fLow * n / sr));
     const kH = Math.min((n >> 1) - 1, Math.ceil(fHigh * n / sr));
     const eps = 1e-12;
+    const bw = kH - kL + 1;
+    const edge = Math.max(2, Math.min(bw >> 3, 64));
+
+    let reg = eps;
+    if (method === 'deconv') {
+      let sumPow = 0;
+      for (let k = kL; k <= kH; k++) sumPow += tRe[k] * tRe[k] + tIm[k] * tIm[k];
+      reg = (sumPow / Math.max(1, bw)) * 0.02 + eps;
+    }
+
     const rRe = new Float32Array(n), rIm = new Float32Array(n);
     for (let k = kL; k <= kH; k++) {
       const cr = sRe[k] * tRe[k] + sIm[k] * tIm[k];
       const ci = sIm[k] * tRe[k] - sRe[k] * tIm[k];
-      const mag = Math.hypot(cr, ci) + eps;
-      const nr = cr / mag, ni = ci / mag;
+      let w = 1;
+      if (bw > edge * 2) {
+        const idxFromL = k - kL;
+        const idxFromH = kH - k;
+        if (idxFromL < edge) w = 0.5 * (1 - Math.cos(Math.PI * idxFromL / edge));
+        else if (idxFromH < edge) w = 0.5 * (1 - Math.cos(Math.PI * idxFromH / edge));
+      }
+      let nr, ni;
+      if (method === 'deconv') {
+        // Farina regularized deconvolution: preserves linear IR, pushes harmonic distortion to negative lag
+        const denom = (tRe[k] * tRe[k] + tIm[k] * tIm[k]) + reg;
+        nr = (cr / denom) * w;
+        ni = (ci / denom) * w;
+      } else {
+        // Band-limited GCC-PHAT for pink noise
+        const mag = Math.hypot(cr, ci) + eps;
+        nr = (cr / mag) * w;
+        ni = (ci / mag) * w;
+      }
       rRe[k] = nr; rIm[k] = ni;
       rRe[n - k] = nr; rIm[n - k] = -ni;
     }
@@ -793,6 +944,13 @@
   let simStreamBuf = null, simStreamPos = 0, simContTimer = null;
   let simInvert = false;
 
+  // Signal Mode: 'sweep' (Log Sine Sweep, default/recommended) | 'pink' (Pure Pink Noise)
+  let signalMode = 'sweep';
+  try {
+    const savedSig = localStorage.getItem('audiostter_ta_sig_mode');
+    if (savedSig === 'pink' || savedSig === 'sweep') signalMode = savedSig;
+  } catch (_) {}
+
   // Selected Channel & Results
   let selectedCh = { id: 'FL_H', name: 'FL High', low: 2500, high: 10000 };
   let taResults = {}; // { id: { name, baseRelMs, offsetMs, snr } }
@@ -825,6 +983,14 @@
   const meterPeak = document.getElementById('meterPeak');
   const meterTxt = document.getElementById('meterTxt');
   const clipTag = document.getElementById('clipTag');
+  const micDeviceTxt = document.getElementById('micDeviceTxt');
+  const ctxStateTxt = document.getElementById('ctxStateTxt');
+  const diagRms = document.getElementById('diagRms');
+  const diagFloor = document.getElementById('diagFloor');
+  const diagGate = document.getElementById('diagGate');
+  const diagHit = document.getElementById('diagHit');
+  const micSelect = document.getElementById('micSelect');
+  const btnRefreshMics = document.getElementById('btnRefreshMics');
 
   const rtaCanvas = document.getElementById('rtaCanvas');
   const rtaCtx = rtaCanvas.getContext('2d');
@@ -841,6 +1007,12 @@
   const btnSimInvert = document.getElementById('btnSimInvert');
 
   const btnDownloadWav = document.getElementById('btnDownloadWav');
+  const sigModeSwitch = document.getElementById('sigModeSwitch');
+  const wavCardTitle = document.getElementById('wavCardTitle');
+  const taCardTitle = document.getElementById('taCardTitle');
+  const tlRefSeg = document.getElementById('tlRefSeg');
+  const tlMeasSeg = document.getElementById('tlMeasSeg');
+  const wavHintTxt = document.getElementById('wavHintTxt');
   const chGrid = document.getElementById('chGrid');
   const taStateTxt = document.getElementById('taStateTxt');
   const ledArm = document.getElementById('ledArm');
@@ -940,6 +1112,45 @@
     chip.addEventListener('click', () => selectChannelById(chip.dataset.id));
   });
 
+  function applySignalModeUI(newMode) {
+    signalMode = (newMode === 'pink') ? 'pink' : 'sweep';
+    try { localStorage.setItem('audiostter_ta_sig_mode', signalMode); } catch (_) {}
+    if (sigModeSwitch) {
+      sigModeSwitch.querySelectorAll('.sig-btn').forEach(b => {
+        const active = b.dataset.sig === signalMode;
+        b.classList.toggle('active', active);
+        b.classList.toggle('sweep-on', active && signalMode === 'sweep');
+      });
+    }
+    if (signalMode === 'sweep') {
+      if (wavCardTitle) wavCardTitle.textContent = '로그 사인 스윕 전용 WAV (4.3s · 고인식률)';
+      if (taCardTitle) taCardTitle.textContent = '채널 선택 및 로그 사인 스윕 측정';
+      if (tlRefSeg) tlRefSeg.textContent = 'L 스윕 3.5~12k';
+      if (tlMeasSeg) tlMeasSeg.textContent = 'R 스윕 30~16k (2.2s)';
+      if (wavHintTxt) wavHintTxt.innerHTML = '• <b>로그 사인 스윕(REW 방식):</b> 핑크노이즈 대비 RMS 에너지가 +10 dB 높아 실내 소음·저볼륨에서도 인식률이 뛰어납니다. (앞 무음 0.6초 · 48 kHz 표준)<br>• L(기준 트위터): 0.6~0.9초 3.5~12 kHz 스윕(-10 dBFS) · R(측정 스피커): 1.3~3.5초 30 Hz~16 kHz 스윕(-10 dBFS)';
+      if (btnSimPlayWav) btnSimPlayWav.textContent = '가상 로그 스윕 재생';
+    } else {
+      if (wavCardTitle) wavCardTitle.textContent = '순수 핑크노이즈 전용 WAV (4.1s · 앞 무음 0.6s)';
+      if (taCardTitle) taCardTitle.textContent = '채널 선택 및 순수 핑크노이즈 측정';
+      if (tlRefSeg) tlRefSeg.textContent = 'Ref 0.3s (L)';
+      if (tlMeasSeg) tlMeasSeg.textContent = '측정 핑크 2.0s (R)';
+      if (wavHintTxt) wavHintTxt.innerHTML = '• 차량 페이드인 방지용 <b>앞 무음 0.6초</b> + <b>L 기준음 +10 dB 정규화(-12 dBFS)</b>가 적용된 순수 핑크노이즈 WAV입니다. (48 kHz 표준)<br>• L(기준 트위터): 0.6~0.9초 고역 핑크(-12 dBFS) · R(측정 스피커): 1.3~3.3초 핑크노이즈(-12 dBFS)';
+      if (btnSimPlayWav) btnSimPlayWav.textContent = '가상 순수 핑크 재생';
+    }
+  }
+  if (sigModeSwitch) {
+    sigModeSwitch.addEventListener('click', (e) => {
+      const btn = e.target.closest('.sig-btn');
+      if (!btn) return;
+      applySignalModeUI(btn.dataset.sig);
+      if (mode !== 'off') {
+        const name = signalMode === 'sweep' ? '로그 사인 스윕' : '순수 핑크노이즈';
+        taLog.textContent = `측정 음원이 [${name}] 모드로 전환되었습니다. 해당 모드 WAV를 재생해 측정하세요.`;
+      }
+    });
+  }
+  applySignalModeUI(signalMode);
+
   function getSpeedOfSound() { return 331.3 + 0.606 * (parseFloat(tempInput.value) || 22); }
   function getTrimGain() { return Math.pow(10, (parseFloat(trimInput.value) || 0) / 20); }
   tempInput.addEventListener('input', () => {
@@ -976,13 +1187,42 @@
   // 5. Audio Frame Processing (Shared by Live & Virtual Mic)
   // ==========================================
   function initPreRoll(sr) {
-    // 0.95s pre-roll ensures L Ref pink burst is captured even if trigger fires late on R pink noise
-    preRollLen = Math.floor(sr * 0.95);
+    // 1.40s pre-roll guarantees full L Ref burst capture even if trigger fires up to +0.65s late on R pink noise
+    preRollLen = Math.floor(sr * 1.40);
     preRollBuf = new Float32Array(preRollLen);
     preRollPos = 0;
     noiseFloorDb = -60;
     floorInitFrames = 0;
     onsetHitCount = 0;
+  }
+
+  function updateTrigDiag(rmsDb, gateDb) {
+    if (!diagRms) return;
+    if (mode === 'off') {
+      diagRms.textContent = '--'; diagRms.className = 'diag-v';
+      diagFloor.textContent = '--';
+      diagGate.textContent = '--';
+      diagHit.textContent = 'OFF'; diagHit.className = 'diag-v';
+      return;
+    }
+    const isHot = rmsDb > gateDb;
+    diagRms.textContent = rmsDb <= -90 ? '-∞' : `${rmsDb.toFixed(1)}`;
+    diagRms.className = 'diag-v' + (isHot ? ' hot' : '');
+    diagFloor.textContent = `${noiseFloorDb.toFixed(1)}`;
+    diagGate.textContent = `${gateDb.toFixed(1)}`;
+    if (trigState === 'armed') {
+      diagHit.textContent = isHot ? `감지 ${onsetHitCount}/3` : `대기 ${onsetHitCount}/3`;
+      diagHit.className = 'diag-v' + (onsetHitCount > 0 ? ' hot' : ' warn');
+    } else if (trigState === 'recording') {
+      diagHit.textContent = '자동녹음';
+      diagHit.className = 'diag-v hot';
+    } else if (trigState === 'manual') {
+      diagHit.textContent = '수동녹음';
+      diagHit.className = 'diag-v hot';
+    } else {
+      diagHit.textContent = '대기전';
+      diagHit.className = 'diag-v';
+    }
   }
 
   function updateMeter(frame) {
@@ -1019,13 +1259,16 @@
     updateMeter(frame);
     const rmsDb = frameRmsDb(frame);
 
-    // Maintain 0.95s pre-roll ring buffer
+    // Maintain 1.40s pre-roll ring buffer
     if (preRollBuf) {
       for (let i = 0; i < frame.length; i++) {
         preRollBuf[preRollPos] = frame[i];
         preRollPos = (preRollPos + 1) % preRollLen;
       }
     }
+
+    const threshDb = parseFloat(trigSens.value) || 9;
+    const gateDb = Math.max(-68, noiseFloorDb + threshDb);
 
     // Track ambient cabin noise floor whenever idle
     if (trigState === 'idle') {
@@ -1035,13 +1278,11 @@
       } else {
         noiseFloorDb = 0.94 * noiseFloorDb + 0.06 * rmsDb;
       }
+      updateTrigDiag(rmsDb, Math.max(-68, noiseFloorDb + threshDb));
       return;
     }
 
-    const threshDb = parseFloat(trigSens.value) || 9;
-
     if (trigState === 'armed') {
-      const gateDb = Math.max(-52, noiseFloorDb + threshDb);
       if (rmsDb > gateDb && floorInitFrames >= 4) {
         onsetHitCount++;
         // Require 3 consecutive frames (~128ms sustained pink noise) to reject clicks/door slams
@@ -1050,9 +1291,10 @@
           onsetHitCount = 0;
           recChunks = [getOrderedPreRoll(preRollLen)];
           recPostSamples = 0;
-          recPostTarget = Math.floor(sr * 3.10);
+          const postSec = (signalMode === 'sweep') ? 3.30 : 3.10;
+          recPostTarget = Math.floor(sr * postSec);
           setLEDs('rec');
-          taStateTxt.textContent = '핑크노이즈 감지 · 녹음 중...';
+          taStateTxt.textContent = (signalMode === 'sweep' ? '스윕 신호 감지' : '핑크노이즈 감지') + ' · 녹음 중...';
         }
       } else {
         onsetHitCount = 0;
@@ -1067,10 +1309,16 @@
       const wasAuto = (trigState === 'recording');
       recChunks.push(frame);
       recPostSamples += frame.length;
+      const remSec = Math.max(0, (recPostTarget - recPostSamples) / sr);
+      const sigLabel = signalMode === 'sweep' ? '스윕' : '핑크';
+      taStateTxt.textContent = wasAuto
+        ? `${sigLabel} 녹음 중 (남은 ${remSec.toFixed(1)}s)`
+        : `수동 녹음 중 (남은 ${remSec.toFixed(1)}s) · ${sigLabel} WAV 재생`;
       if (recPostSamples >= recPostTarget) {
         finishRecording(sr, wasAuto);
       }
     }
+    updateTrigDiag(rmsDb, Math.max(-68, noiseFloorDb + threshDb));
   }
 
   function setLEDs(st) {
@@ -1083,7 +1331,7 @@
   function finishRecording(sr, wasAuto) {
     trigState = 'idle';
     setLEDs('end');
-    taStateTxt.textContent = '녹음 완료 · GCC-PHAT 연산 중...';
+    taStateTxt.textContent = signalMode === 'sweep' ? '녹음 완료 · 스윕 디컨볼루션 연산 중...' : '녹음 완료 · GCC-PHAT 연산 중...';
 
     let totalLen = 0;
     for (const c of recChunks) totalLen += c.length;
@@ -1096,7 +1344,7 @@
       const ok = computeGCCPhatTA(merged, sr, wasAuto);
       if (btnManualRec) {
         btnManualRec.disabled = (mode === 'off');
-        btnManualRec.textContent = '수동 측정(4.6s)';
+        btnManualRec.textContent = '수동 측정(6.5s)';
       }
       if (!ok && wasAuto && mode !== 'off') {
         // False trigger (cabin noise) -> stay armed automatically
@@ -1125,36 +1373,49 @@
 
   function computeGCCPhatTA(recorded, sr, wasAuto = true) {
     const useGuard = chkDirectGuard ? chkDirectGuard.checked : true;
-    const { refBurst, measPink, nominalGapSec } = buildTemplates(sr);
+    const isSweep = (signalMode === 'sweep');
+    const method = isSweep ? 'deconv' : 'phat';
+    const sigName = isSweep ? '로그 스윕' : '핑크노이즈';
+    const tpl = buildTemplates(signalMode, sr);
+    const { refBurst, measSig, nominalGapSec, refF1, refF2, minTailSec, measWinSec } = tpl;
 
-    // Search Ref pink burst only in the region that leaves >= 2.55s for gap + 2.0s pink noise
-    const refSearchEnd = Math.min(recorded.length, Math.max(refBurst.length + 64, recorded.length - Math.floor(sr * 2.55)));
+    // Measure recording peak dBFS for instant field diagnostics
+    let recPeak = 0;
+    for (let i = 0; i < recorded.length; i++) {
+      const a = Math.abs(recorded[i]);
+      if (a > recPeak) recPeak = a;
+    }
+    const recPeakDb = recPeak > 1e-6 ? (20 * Math.log10(recPeak)) : -96;
+
+    // Search Ref signal in region leaving enough tail for gap + measured sweep/pink
+    const refSearchEnd = Math.min(recorded.length, Math.max(refBurst.length + 64, recorded.length - Math.floor(sr * minTailSec)));
     const refSlice = recorded.subarray(0, refSearchEnd);
-    const refRes = gccPhat(refSlice, refBurst, sr, 3000, 12000, useGuard);
+    const refRes = correlateIR(refSlice, refBurst, sr, refF1, refF2, useGuard, method);
     const tRefExact = refRes.exactIdx;
 
     if (refRes.snr < 15.0) {
-      taStateTxt.textContent = wasAuto ? '핑크노이즈 미감지 (오탐 무시 · 재대기)' : '측정 실패 (기준 핑크노이즈 약함)';
-      taLog.textContent = `기준 채널(L) 핑크노이즈가 약합니다 (Ref SNR ${refRes.snr.toFixed(1)} dB). 순수 핑크노이즈 WAV 볼륨과 L 채널 출력을 확인하세요.`;
+      taStateTxt.textContent = wasAuto ? `${sigName} 미감지 (오탐 무시 · 재대기)` : `측정 실패 (기준 ${sigName} 약함)`;
+      taLog.textContent = `기준 채널(L) ${sigName}가 약합니다 (Ref SNR ${refRes.snr.toFixed(1)} dB · 녹음 피크 ${recPeakDb.toFixed(1)} dBFS). 현재 모드(${sigName}) 전용 WAV 재생 여부와 상단 MIC 장치명·L 트위터 출력을 확인하세요.`;
       return false;
     }
 
     const winStart = Math.max(0, Math.floor(refRes.peakIdx + sr * 0.50));
-    const winLen = Math.min(recorded.length - winStart, Math.floor(sr * 2.50));
-    if (winLen <= measPink.length) {
+    const winLen = Math.min(recorded.length - winStart, Math.floor(sr * measWinSec));
+    if (winLen <= measSig.length) {
       taStateTxt.textContent = '측정 실패 (신호 구간 부족)';
-      taLog.textContent = '유효한 R 핑크노이즈 구간을 찾지 못했습니다. WAV가 끝까지 재생되었는지 확인하세요.';
+      taLog.textContent = `유효한 R ${sigName} 구간을 찾지 못했습니다 (Ref SNR ${refRes.snr.toFixed(1)} dB · 피크 ${recPeakDb.toFixed(1)} dBFS). 수동 측정 버튼 후 2.5초 내에 WAV를 재생하세요.`;
       return false;
     }
 
     const measSlice = recorded.subarray(winStart, winStart + winLen);
-    const measRes = gccPhat(measSlice, measPink, sr, selectedCh.low, selectedCh.high, useGuard);
+    const measRes = correlateIR(measSlice, measSig, sr, selectedCh.low, selectedCh.high, useGuard, method);
     const tMeasExact = winStart + measRes.exactIdx;
     const baseRelMs = ((tMeasExact - tRefExact) / sr - nominalGapSec) * 1000;
+    const minMeasSnr = selectedCh.high <= 200 ? 12.5 : 14.0;
 
-    if (measRes.snr < 14.0 || Math.abs(baseRelMs) > 30.0) {
+    if (measRes.snr < minMeasSnr || Math.abs(baseRelMs) > 30.0) {
       taStateTxt.textContent = wasAuto ? '신호 불량 (오탐 무시 · 재대기)' : '측정 실패 (신호 불량)';
-      taLog.textContent = `유효한 측정 핑크노이즈가 감지되지 않았습니다 (Meas SNR ${measRes.snr.toFixed(1)} dB, Δt ${baseRelMs.toFixed(1)} ms). R 채널 볼륨과 대역을 확인하세요.`;
+      taLog.textContent = `측정 ${sigName} 신호가 약합니다 (Ref ${refRes.snr.toFixed(1)} dB · Meas ${measRes.snr.toFixed(1)} dB · Δt ${baseRelMs.toFixed(1)} ms · 피크 ${recPeakDb.toFixed(1)} dBFS). R 채널 볼륨과 대역을 확인하세요.`;
       return false;
     }
 
@@ -1166,7 +1427,8 @@
       offsetMs: 0,
       snr: measRes.snr,
       polarity: relPolarity,
-      reflectionWarn: measRes.reflectionWarn
+      reflectionWarn: measRes.reflectionWarn,
+      signalMode
     };
     lastIR = {
       chId: selectedCh.id,
@@ -1183,10 +1445,11 @@
     peakOffsetSlider.disabled = false;
 
     const polTxt = relPolarity > 0 ? '정위상(+)' : '역위상(-)';
-    const srNote = sr !== CANONICAL_SR ? ` · ${sr}Hz 리샘플링 보정` : '';
+    const modeTag = isSweep ? '스윕' : '핑크';
+    const srNote = sr !== CANONICAL_SR ? ` · ${sr}Hz 리샘플링` : '';
     const reflNote = measRes.reflectionWarn ? ' · ⚠ 후방 반사파 감지(선행 직접음 자동 선택)' : '';
-    taStateTxt.textContent = `완료 (SNR ${measRes.snr.toFixed(1)} dB · ${polTxt})`;
-    taLog.textContent = `${selectedCh.name}: 기준 대비 ${baseRelMs >= 0 ? '+' : ''}${baseRelMs.toFixed(3)} ms · ${polTxt} (Ref ${refRes.snr.toFixed(1)} dB${srNote}${reflNote})`;
+    taStateTxt.textContent = `완료 (${modeTag} SNR ${measRes.snr.toFixed(1)} dB · ${polTxt})`;
+    taLog.textContent = `[${modeTag}] ${selectedCh.name}: 기준 대비 ${baseRelMs >= 0 ? '+' : ''}${baseRelMs.toFixed(3)} ms · ${polTxt} (Ref ${refRes.snr.toFixed(1)} dB${srNote}${reflNote})`;
 
     markDoneChips();
     drawIR();
@@ -1276,21 +1539,59 @@
     btnSim.textContent = '가상마이크'; btnSim.classList.remove('active-sim');
     btnArm.disabled = true; btnArm.textContent = '자동 대기 시작';
     btnArm.classList.replace('btn-danger', 'btn-primary');
-    if (btnManualRec) { btnManualRec.disabled = true; btnManualRec.textContent = '수동 측정(4.6s)'; }
+    if (btnManualRec) { btnManualRec.disabled = true; btnManualRec.textContent = '수동 측정(6.5s)'; }
     simPhaseBox.classList.remove('show');
     simTaBox.classList.remove('show');
     meterFill.style.width = '0%'; meterTxt.textContent = '-∞ dBFS';
     clipTag.classList.remove('show');
+    if (micDeviceTxt) {
+      micDeviceTxt.textContent = '입력 장치: 대기 중 (MIC 시작을 누르세요)';
+      micDeviceTxt.className = 'mic-label';
+    }
+    if (ctxStateTxt) ctxStateTxt.textContent = 'OFF';
+    updateTrigDiag(-96, -68);
   }
 
-  btnMic.addEventListener('click', async () => {
-    if (mode === 'live') { stopAllSources(); return; }
+  async function refreshMicDeviceList(activeDeviceId = null) {
+    if (!micSelect || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices.filter(d => d.kind === 'audioinput');
+      const prev = activeDeviceId || micSelect.value;
+      micSelect.innerHTML = '<option value="">시스템 기본 마이크 (자동)</option>' + inputs.map((d, idx) => {
+        const lbl = d.label || `오디오 입력 ${idx + 1}`;
+        return `<option value="${d.deviceId}">${lbl}</option>`;
+      }).join('');
+      if (prev && inputs.some(d => d.deviceId === prev)) micSelect.value = prev;
+    } catch (_) {}
+  }
+
+  if (btnRefreshMics) {
+    btnRefreshMics.addEventListener('click', () => refreshMicDeviceList());
+  }
+  if (micSelect) {
+    micSelect.addEventListener('change', () => {
+      if (mode === 'live') startLiveMic();
+    });
+  }
+
+  async function startLiveMic() {
     stopAllSources();
     try {
-      micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
-      });
+      const chosenId = micSelect && micSelect.value ? micSelect.value : '';
+      const audioConstraints = {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1
+      };
+      if (chosenId) audioConstraints.deviceId = { exact: chosenId };
+
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
       const sr = audioCtx.sampleRate;
       const src = audioCtx.createMediaStreamSource(micStream);
       analyser = audioCtx.createAnalyser();
@@ -1308,17 +1609,33 @@
       src.connect(scriptNode);
       scriptNode.connect(audioCtx.destination);
 
+      const track = micStream.getAudioTracks()[0];
+      const trackSettings = track && track.getSettings ? track.getSettings() : {};
+      const activeId = trackSettings.deviceId || chosenId || '';
+      await refreshMicDeviceList(activeId);
+      const micLabel = (track && track.label) ? track.label : '기본 마이크 (라벨 미제공)';
+
       mode = 'live';
       brandDot.className = 'brand-dot live';
       srBadge.textContent = `${sr} Hz`;
+      if (micDeviceTxt) {
+        micDeviceTxt.textContent = `MIC: ${micLabel}`;
+        micDeviceTxt.className = 'mic-label live';
+      }
+      if (ctxStateTxt) ctxStateTxt.textContent = audioCtx.state.toUpperCase();
       btnMic.textContent = 'MIC 중지'; btnMic.classList.add('active-live');
       btnArm.disabled = false;
       if (btnManualRec) btnManualRec.disabled = false;
-      taLog.textContent = 'iMM-6C 준비 완료. [자동 대기 시작] 또는 [수동 측정] 후 순수 핑크노이즈 WAV를 재생하세요.';
+      taLog.textContent = `[${micLabel}] 준비 완료 (${sr} Hz). [자동 대기 시작] 또는 [수동 측정(6.5s)] 후 새 v1.2.0 WAV를 재생하세요.`;
       startRTALoop();
     } catch (err) {
-      alert('마이크 권한 오류: ' + err.message);
+      alert('마이크 권한/장치 오류: ' + err.message);
     }
+  }
+
+  btnMic.addEventListener('click', () => {
+    if (mode === 'live') { stopAllSources(); return; }
+    startLiveMic();
   });
 
   // Virtual Mic Mode
@@ -1332,6 +1649,11 @@
 
     brandDot.className = 'brand-dot sim';
     srBadge.textContent = '48000 Hz SIM';
+    if (micDeviceTxt) {
+      micDeviceTxt.textContent = 'MIC: 가상마이크 시뮬레이터 (스윕/핑크 듀얼 모드 · 1.4s 프리롤)';
+      micDeviceTxt.className = 'mic-label sim';
+    }
+    if (ctxStateTxt) ctxStateTxt.textContent = 'SIM';
     btnSim.textContent = '가상마이크 ON'; btnSim.classList.add('active-sim');
     btnArm.disabled = false;
     if (btnManualRec) btnManualRec.disabled = false;
@@ -1362,11 +1684,11 @@
     startRTALoop();
   });
 
-  // Virtual External WAV Streamer (Pure Pink Noise, NO sine start/end tones!)
+  // Virtual External WAV Streamer (Supports both Log Sine Sweep & Pure Pink Noise)
   function startVirtualWavPlayback() {
     if (mode !== 'sim') return;
     const sr = simSampleRate;
-    const { left, right, totalLen } = buildPurePinkChannels(sr);
+    const { left, right, totalLen } = buildSignalChannels(signalMode, sr);
     const preset = CAR_PRESETS[simCarPreset.value] || CAR_PRESETS.suv;
     const speedCmPerMs = getSpeedOfSound() / 10;
 
@@ -1393,7 +1715,8 @@
     }
     simStreamBuf = mixed;
     simStreamPos = 0;
-    taLog.textContent = `[가상 순수 핑크] ${selectedCh.name} (${chDistCm}cm, 예상 Δt ${relDelayMs >= 0 ? '+' : ''}${relDelayMs.toFixed(2)}ms) 스트리밍 중...`;
+    const simModeLbl = signalMode === 'sweep' ? '가상 로그 스윕' : '가상 순수 핑크';
+    taLog.textContent = `[${simModeLbl}] ${selectedCh.name} (${chDistCm}cm, 예상 Δt ${relDelayMs >= 0 ? '+' : ''}${relDelayMs.toFixed(2)}ms) 스트리밍 중...`;
   }
 
   btnSimPlayWav.addEventListener('click', () => {
@@ -1418,11 +1741,12 @@
       setLEDs('armed');
       btnArm.textContent = '대기 중지';
       btnArm.classList.replace('btn-primary', 'btn-danger');
+      const sLbl = signalMode === 'sweep' ? '로그 스윕' : '핑크노이즈';
       if (mode === 'sim') {
-        taStateTxt.textContent = '가상 핑크노이즈 측정 실행 중...';
+        taStateTxt.textContent = `가상 ${sLbl} 측정 실행 중...`;
         startVirtualWavPlayback();
       } else {
-        taStateTxt.textContent = `핑크노이즈 소리 대기 중 (바닥 ${noiseFloorDb.toFixed(0)} dBFS)`;
+        taStateTxt.textContent = `${sLbl} 신호 대기 중 (바닥 ${noiseFloorDb.toFixed(0)} dBFS)`;
       }
     } else {
       trigState = 'idle';
@@ -1432,22 +1756,22 @@
       taStateTxt.textContent = '대기 중지됨';
       btnArm.textContent = '자동 대기 시작';
       btnArm.classList.replace('btn-danger', 'btn-primary');
-      if (btnManualRec) { btnManualRec.disabled = false; btnManualRec.textContent = '수동 측정(4.6s)'; }
+      if (btnManualRec) { btnManualRec.disabled = false; btnManualRec.textContent = '수동 측정(6.5s)'; }
     }
   });
 
-  // Manual Immediate 4.6s Capture (works in noisy environments without trigger threshold)
+  // Manual Immediate 6.5s Capture (works in noisy environments without trigger threshold)
   if (btnManualRec) {
     btnManualRec.addEventListener('click', () => {
       if (mode === 'off' || trigState === 'recording' || trigState === 'manual') return;
       const sr = mode === 'live' ? audioCtx.sampleRate : simSampleRate;
       trigState = 'manual';
       onsetHitCount = 0;
-      recChunks = [getOrderedPreRoll(Math.floor(sr * 0.30))];
+      recChunks = [getOrderedPreRoll(Math.floor(sr * 0.40))];
       recPostSamples = 0;
-      recPostTarget = Math.floor(sr * 4.60);
+      recPostTarget = Math.floor(sr * 6.50);
       setLEDs('rec');
-      taStateTxt.textContent = '수동 녹음 중 (4.6초) · 핑크노이즈 재생하세요';
+      taStateTxt.textContent = '수동 녹음 중 (6.5초) · 핑크노이즈 재생하세요';
       btnManualRec.disabled = true;
       btnManualRec.textContent = '녹음 중...';
       btnArm.textContent = '녹음 중지';
@@ -1776,10 +2100,13 @@
   });
 
   btnDownloadWav.addEventListener('click', () => {
-    const blob = createPurePinkWavBlob(CANONICAL_SR);
+    const blob = createSignalWavBlob(signalMode, CANONICAL_SR);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `audiostter_pure_pink_${CANONICAL_SR}Hz.wav`;
+    a.href = url;
+    a.download = signalMode === 'sweep'
+      ? 'audiostter_sweep_48k_v120.wav'
+      : 'audiostter_pure_pink_48k_v120.wav';
     a.click(); URL.revokeObjectURL(url);
   });
 
@@ -1827,7 +2154,7 @@
       };
     });
     const payload = {
-      app: 'AudioStter TA', version: APP_VERSION, savedAt: now.toISOString(),
+      app: 'AudioStter TA', version: APP_VERSION, signalMode, savedAt: now.toISOString(),
       temperatureC: parseFloat(tempInput.value) || 22,
       calibrationFile: calFileName,
       existingDspMs: { ...existingDspMs },
