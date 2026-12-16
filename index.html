@@ -51,17 +51,52 @@
   .pill-btn.active-live { background: var(--red); border-color: var(--red); color: #fff; }
   .pill-btn.active-sim { background: rgba(6,182,212,0.2); border-color: var(--cyan); color: var(--cyan); }
 
-  /* Compact dBFS Meter */
+  /* Compact dBFS Meter with Optimal Target Zone (-30 ~ -12 dBFS = 50% ~ 80%) */
   .meter-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
   .meter-track {
-    flex: 1; height: 8px; background: #090c11; border-radius: 4px;
+    flex: 1; height: 10px; background: #090c11; border-radius: 5px;
     border: 1px solid var(--border); position: relative; overflow: hidden;
   }
-  .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #10b981 0%, #f59e0b 78%, #ef4444 96%); transition: width 0.04s linear; }
-  .meter-peak { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; left: 0%; }
+  .meter-opt-zone {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 30%;
+    background: rgba(16, 185, 129, 0.16);
+    border-left: 1px dashed rgba(52, 211, 153, 0.65);
+    border-right: 1px dashed rgba(52, 211, 153, 0.65);
+    pointer-events: none; z-index: 1;
+  }
+  .meter-fill { position: relative; z-index: 2; height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6 0%, #10b981 50%, #10b981 80%, #f59e0b 88%, #ef4444 96%); transition: width 0.04s linear; }
+  .meter-peak { position: absolute; z-index: 3; top: 0; bottom: 0; width: 2px; background: #fff; left: 0%; }
   .meter-txt { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 68px; text-align: right; }
   .clip-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: var(--red); color: #fff; display: none; }
   .clip-tag.show { display: inline-block; }
+
+  /* Volume Adequacy Status Strip */
+  .vol-status-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-top: 6px; padding: 5px 8px; border-radius: 8px;
+    background: #0c111b; border: 1px solid var(--border); font-size: 11px;
+  }
+  .vol-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .vol-badge {
+    flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--border); background: #1a2233; color: var(--muted);
+    white-space: nowrap;
+  }
+  .vol-badge.idle { background: rgba(132,146,166,0.14); border-color: rgba(132,146,166,0.35); color: #94a3b8; }
+  .vol-badge.low  { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.55); color: #fcd34d; }
+  .vol-badge.ok   { background: rgba(16,185,129,0.20); border-color: rgba(16,185,129,0.60); color: #34d399; }
+  .vol-badge.high { background: rgba(249,115,22,0.20); border-color: rgba(249,115,22,0.60); color: #fdba74; }
+  .vol-badge.clip { background: rgba(239,68,68,0.25);  border-color: rgba(239,68,68,0.75);  color: #fca5a5; }
+  .vol-guide {
+    font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .vol-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .vol-peak-txt { font-size: 10px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .vol-rst-btn {
+    border: 1px solid var(--border); background: #192130; color: var(--muted);
+    border-radius: 5px; padding: 2px 6px; font-size: 9px; font-weight: 700; cursor: pointer;
+  }
+  .vol-rst-btn:hover { color: #fff; border-color: var(--accent); }
   .mic-info-row {
     display: flex; justify-content: space-between; align-items: center; gap: 6px;
     margin-top: 5px; font-size: 10px; color: var(--muted);
@@ -257,7 +292,7 @@
       <div class="brand">
         <span id="brandDot" class="brand-dot"></span>
         <span>AudioStter TA</span>
-        <span id="verBadge" class="ver-badge">v1.2.0</span>
+        <span id="verBadge" class="ver-badge">v1.2.1</span>
         <span id="srBadge" style="font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;">-- Hz</span>
       </div>
       <div class="hud-actions">
@@ -267,11 +302,22 @@
     </div>
     <div class="meter-row">
       <span class="clip-tag" id="clipTag">CLIP</span>
-      <div class="meter-track">
+      <div class="meter-track" title="초록 점선 구간: 최적 측정 볼륨 (-30 ~ -12 dBFS)">
+        <div class="meter-opt-zone"></div>
         <div id="meterFill" class="meter-fill"></div>
         <div id="meterPeak" class="meter-peak"></div>
       </div>
       <div id="meterTxt" class="meter-txt">-∞ dBFS</div>
+    </div>
+    <div class="vol-status-row" id="volStatusRow">
+      <div class="vol-left">
+        <span id="volBadge" class="vol-badge idle">볼륨 대기</span>
+        <span id="volGuide" class="vol-guide">최적 구간 -30 ~ -12 dBFS (MIC 시작 후 측정음 재생)</span>
+      </div>
+      <div class="vol-right">
+        <span id="volPeakTxt" class="vol-peak-txt">피크 --</span>
+        <button type="button" id="btnVolReset" class="vol-rst-btn" title="볼륨 피크 홀드 즉시 초기화">리셋</button>
+      </div>
     </div>
     <div class="mic-info-row">
       <span id="micDeviceTxt" class="mic-label">입력 장치: 대기 중 (MIC 시작을 누르세요)</span>
@@ -510,7 +556,7 @@
         <span id="calStatus" style="font-size:11px;color:var(--muted);">미적용 (Raw)</span>
       </div>
     </div>
-    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.2.0 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
+    <div id="appMeta" class="app-meta" style="display:flex;justify-content:center;align-items:center;gap:8px;"><span>AudioStter TA v1.2.1 · Offline PWA</span><button id="btnForceReload" class="btn btn-sm" style="padding:2px 7px;font-size:10px;">캐시 새로고침</button></div>
   </section>
 </div>
 
@@ -531,7 +577,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   // Register Service Worker for offline PWA (auto-reload when new version activates)
   if ('serviceWorker' in navigator) {
     let swReloaded = false;
@@ -929,6 +975,7 @@
   let audioCtx = null, micStream = null, analyser = null, scriptNode = null;
   let simTimer = null, simSampleRate = 48000;
   let peakHoldPct = 0, peakHoldDecay = 0;
+  let volHoldDb = -96, volHoldFrames = 0;
 
   let smoothOn = true;
   let freqData = null, holdData = null;
@@ -983,6 +1030,10 @@
   const meterPeak = document.getElementById('meterPeak');
   const meterTxt = document.getElementById('meterTxt');
   const clipTag = document.getElementById('clipTag');
+  const volBadge = document.getElementById('volBadge');
+  const volGuide = document.getElementById('volGuide');
+  const volPeakTxt = document.getElementById('volPeakTxt');
+  const btnVolReset = document.getElementById('btnVolReset');
   const micDeviceTxt = document.getElementById('micDeviceTxt');
   const ctxStateTxt = document.getElementById('ctxStateTxt');
   const diagRms = document.getElementById('diagRms');
@@ -1225,6 +1276,53 @@
     }
   }
 
+  function classifyVolume(peakDb, isLiveIdleFloorCheck = false) {
+    if (peakDb >= -0.5) {
+      return { cls: 'clip', label: 'CLIP 과입력!', short: '과입력(CLIP)', guide: '즉시 볼륨을 낮추세요 (왜곡·트위터 주의)' };
+    }
+    if (peakDb >= -3.0) {
+      return { cls: 'clip', label: '과입력 주의 ↓', short: '과입력 주의', guide: '클립 직전입니다 — 볼륨을 낮추세요' };
+    }
+    if (peakDb > -12.0) {
+      return { cls: 'high', label: '약간 높음 ↓', short: '약간 높음', guide: '측정 가능 · 트위터 보호를 위해 살짝 낮추세요' };
+    }
+    if (peakDb >= -30.0) {
+      return { cls: 'ok', label: '볼륨 적정 ✓', short: '적정', guide: '최적 측정 볼륨 (-30 ~ -12 dBFS)' };
+    }
+    if (peakDb >= -50.0) {
+      return { cls: 'low', label: '볼륨 작음 ↑', short: '작음', guide: '차량 볼륨 또는 입력 트림(+dB)을 올리세요' };
+    }
+    if (isLiveIdleFloorCheck && noiseFloorDb > -48.0) {
+      return { cls: 'low', label: '소음 높음', short: '소음 높음', guide: '실내 바닥 소음이 큽니다 (공조기 OFF 권장)' };
+    }
+    return { cls: 'idle', label: '무음 / 대기', short: '무음', guide: '최적 구간 -30 ~ -12 dBFS (신호 재생 대기)' };
+  }
+
+  function renderVolumeStatus(holdDb) {
+    if (!volBadge) return;
+    if (mode === 'off') {
+      volBadge.className = 'vol-badge idle';
+      volBadge.textContent = '볼륨 대기';
+      volGuide.textContent = '최적 구간 -30 ~ -12 dBFS (MIC 시작 후 측정음 재생)';
+      volPeakTxt.textContent = '피크 --';
+      return;
+    }
+    const st = classifyVolume(holdDb, true);
+    volBadge.className = 'vol-badge ' + st.cls;
+    volBadge.textContent = st.label;
+    volGuide.textContent = st.guide;
+    volPeakTxt.textContent = holdDb <= -90 ? '피크 -∞' : `피크 ${holdDb.toFixed(1)}`;
+  }
+
+  if (btnVolReset) {
+    btnVolReset.addEventListener('click', () => {
+      peakHoldPct = 0; peakHoldDecay = 0;
+      volHoldDb = -96; volHoldFrames = 0;
+      meterPeak.style.left = '0%';
+      renderVolumeStatus(volHoldDb);
+    });
+  }
+
   function updateMeter(frame) {
     let peak = 0;
     for (let i = 0; i < frame.length; i++) {
@@ -1239,6 +1337,17 @@
     meterPeak.style.left = Math.min(99, peakHoldPct) + '%';
     meterTxt.textContent = db <= -90 ? '-∞ dBFS' : `${db.toFixed(1)} dBFS`;
     clipTag.classList.toggle('show', db >= -0.5);
+
+    // 2.0s Peak Hold for steady, flicker-free volume adequacy judgment across sweep gaps
+    if (db >= volHoldDb) {
+      volHoldDb = db;
+      volHoldFrames = 45; // ~1.9s at 42.6ms/frame
+    } else if (volHoldFrames > 0) {
+      volHoldFrames--;
+    } else {
+      volHoldDb = Math.max(db, volHoldDb - 1.2);
+    }
+    renderVolumeStatus(volHoldDb);
   }
 
   function getOrderedPreRoll(maxSamples) {
@@ -1421,6 +1530,7 @@
 
     const relPolarity = (measRes.sign * refRes.sign) > 0 ? 1 : -1;
 
+    const recVolSt = classifyVolume(recPeakDb, false);
     taResults[selectedCh.id] = {
       name: selectedCh.name,
       baseRelMs,
@@ -1428,7 +1538,9 @@
       snr: measRes.snr,
       polarity: relPolarity,
       reflectionWarn: measRes.reflectionWarn,
-      signalMode
+      signalMode,
+      recPeakDb: Number(recPeakDb.toFixed(1)),
+      volState: recVolSt.short
     };
     lastIR = {
       chId: selectedCh.id,
@@ -1449,7 +1561,7 @@
     const srNote = sr !== CANONICAL_SR ? ` · ${sr}Hz 리샘플링` : '';
     const reflNote = measRes.reflectionWarn ? ' · ⚠ 후방 반사파 감지(선행 직접음 자동 선택)' : '';
     taStateTxt.textContent = `완료 (${modeTag} SNR ${measRes.snr.toFixed(1)} dB · ${polTxt})`;
-    taLog.textContent = `[${modeTag}] ${selectedCh.name}: 기준 대비 ${baseRelMs >= 0 ? '+' : ''}${baseRelMs.toFixed(3)} ms · ${polTxt} (Ref ${refRes.snr.toFixed(1)} dB${srNote}${reflNote})`;
+    taLog.textContent = `[${modeTag}] ${selectedCh.name}: 기준 대비 ${baseRelMs >= 0 ? '+' : ''}${baseRelMs.toFixed(3)} ms · ${polTxt} · 볼륨 ${recVolSt.short}(${recPeakDb.toFixed(1)} dBFS) (Ref ${refRes.snr.toFixed(1)} dB${srNote}${reflNote})`;
 
     markDoneChips();
     drawIR();
@@ -1549,6 +1661,10 @@
       micDeviceTxt.className = 'mic-label';
     }
     if (ctxStateTxt) ctxStateTxt.textContent = 'OFF';
+    peakHoldPct = 0; peakHoldDecay = 0;
+    volHoldDb = -96; volHoldFrames = 0;
+    meterPeak.style.left = '0%';
+    renderVolumeStatus(-96);
     updateTrigDiag(-96, -68);
   }
 
@@ -1626,7 +1742,7 @@
       btnMic.textContent = 'MIC 중지'; btnMic.classList.add('active-live');
       btnArm.disabled = false;
       if (btnManualRec) btnManualRec.disabled = false;
-      taLog.textContent = `[${micLabel}] 준비 완료 (${sr} Hz). [자동 대기 시작] 또는 [수동 측정(6.5s)] 후 새 v1.2.0 WAV를 재생하세요.`;
+      taLog.textContent = `[${micLabel}] 준비 완료 (${sr} Hz). [자동 대기 시작] 또는 [수동 측정(6.5s)] 후 새 v1.2.1 WAV를 재생하세요.`;
       startRTALoop();
     } catch (err) {
       alert('마이크 권한/장치 오류: ' + err.message);
@@ -1658,7 +1774,7 @@
     btnArm.disabled = false;
     if (btnManualRec) btnManualRec.disabled = false;
     // Pre-seed ambient floor so immediate click in Virtual Mic works without delay
-    noiseFloorDb = -46.7;
+    noiseFloorDb = -52.8;
     floorInitFrames = 6;
     simPhaseBox.classList.add('show');
     simTaBox.classList.add('show');
@@ -1675,8 +1791,8 @@
         simStreamPos += copyLen;
         if (simStreamPos >= simStreamBuf.length) simStreamBuf = null;
       } else {
-        // Low ambient cabin noise
-        for (let i = 0; i < frameSize; i++) frame[i] = (Math.random() * 2 - 1) * 0.008;
+        // Low ambient cabin noise (~ -53 dBFS)
+        for (let i = 0; i < frameSize; i++) frame[i] = (Math.random() * 2 - 1) * 0.004;
       }
       processIncomingFrame(frame, simSampleRate);
     }, 42);
@@ -1706,11 +1822,12 @@
 
     const outLen = totalLen + Math.floor(sr * 0.45);
     const mixed = new Float32Array(outLen);
+    const simGain = (signalMode === 'sweep') ? 0.50 : 0.70;
     for (let i = 0; i < outLen; i++) {
-      let s = (Math.random() * 2 - 1) * 0.008; // ambient noise
-      if (i >= baseLag && i - baseLag < totalLen) s += left[i - baseLag] * 0.85;
-      if (i >= measLag && i - measLag < totalLen) s += right[i - measLag] * 0.80;
-      if (i >= reflLag && i - reflLag < totalLen) s += right[i - reflLag] * 0.25;
+      let s = (Math.random() * 2 - 1) * 0.004; // quiet cabin ambient noise (~ -53 dBFS)
+      if (i >= baseLag && i - baseLag < totalLen) s += left[i - baseLag] * simGain;
+      if (i >= measLag && i - measLag < totalLen) s += right[i - measLag] * simGain;
+      if (i >= reflLag && i - reflLag < totalLen) s += right[i - reflLag] * (simGain * 0.28);
       mixed[i] = s;
     }
     simStreamBuf = mixed;
@@ -2105,8 +2222,8 @@
     const a = document.createElement('a');
     a.href = url;
     a.download = signalMode === 'sweep'
-      ? 'audiostter_sweep_48k_v120.wav'
-      : 'audiostter_pure_pink_48k_v120.wav';
+      ? 'audiostter_sweep_48k_v121.wav'
+      : 'audiostter_pure_pink_48k_v121.wav';
     a.click(); URL.revokeObjectURL(url);
   });
 
